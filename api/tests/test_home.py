@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from app.config import get_settings
 from app.main import app
 from app.routers import home as home_router
+from app.services import vlm
 
 V = "/api/v1"
 IMG = "aGVsbG8="
@@ -46,7 +47,13 @@ def model(monkeypatch):
     monkeypatch.setattr(home_router.httpx, "Client", fake.client())
     monkeypatch.setattr(home_router, "LOOK_MIN_GAP_S", 0.0)
     home_router._last_look.clear()
+    # The model is checked once before it is used (services/vlm.py). Do that here, so each test starts
+    # with a model that has answered and an empty record of what was sent.
+    vlm.forget()
+    assert vlm.resolve().choice.model == "test-vlm"
+    fake.sent.clear()
     yield fake
+    vlm.forget()
     get_settings.cache_clear()
 
 
@@ -102,6 +109,7 @@ def test_a_reminder_during_a_movement_is_checked_like_the_stations(api, model):
     # No answer in time: nothing is said.
     model.fail = True
     assert look(api, "rep", facts).json()["source"] == "none"
+    model.fail = False
     # Not a movement this can comment on, not a picture, too large a picture.
     assert look(api, "rep", facts, exercise="fist-open-close").status_code == 422
     assert api.post(f"{V}/home/coach/look", json={"mode": "rep", "exerciseId": "arm-abduction", "image": "***", "facts": {}}).status_code == 422
@@ -162,3 +170,120 @@ def test_the_closing_summary_must_match_the_counts_and_prescribe_nothing(api, mo
     assert isinstance(sent, str) and "image" not in sent
     model.fail = True
     assert api.post(url, json={"facts": facts}).json()["reason"] == "noReply"
+
+
+# ---------------------------------------------------------------- is the model able to answer in time?
+
+class FakeServer:
+    """A local model server with several models installed. Each either answers, or "thinks" and returns nothing, or is down."""
+
+    def __init__(self, models: dict[str, str]):
+        self.models = models  # name -> "answers" | "thinks" | "silent"
+        self.down = False
+        self.calls: list[tuple[str, str, str | None]] = []  # (method, url, model)
+
+    def client(self):
+        outer = self
+
+        class R:
+            def __init__(self, body): self.body = body
+            def raise_for_status(self): pass
+            def json(self): return self.body
+
+        class Client:
+            def __init__(self, *a, **k): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+            def get(self, target):
+                outer.calls.append(("GET", target, None))
+                if outer.down:
+                    raise RuntimeError("down")
+                return R({"data": [{"id": name} for name in outer.models]})
+
+            def post(self, target, json):  # noqa: A002
+                outer.calls.append(("POST", target, json["model"]))
+                kind = outer.models.get(json["model"])
+                if outer.down or kind is None:
+                    raise RuntimeError("down")
+                if kind == "thinks":
+                    return R({"choices": [{"finish_reason": "length", "message": {"content": "", "reasoning": "首先，理解任務……"}}]})
+                if kind == "silent":
+                    return R({"choices": [{"finish_reason": "stop", "message": {"content": ""}}]})
+                return R({"choices": [{"finish_reason": "stop", "message": {"content": '{"ok": true}'}}]})
+
+        return Client
+
+
+@pytest.fixture
+def server(monkeypatch):
+    def make(models: dict[str, str], configured: str, fallbacks: str = "good-vlm"):
+        monkeypatch.setenv("NOVATERA_VLM_MODEL", configured)
+        monkeypatch.setenv("NOVATERA_VLM_BASE_URL", "http://127.0.0.1:9/v1")
+        monkeypatch.setenv("NOVATERA_VLM_FALLBACK_MODELS", fallbacks)
+        get_settings.cache_clear()
+        vlm.forget()
+        fake = FakeServer(models)
+        monkeypatch.setattr(vlm.httpx, "Client", fake.client())
+        return fake
+
+    yield make
+    vlm.forget()
+    get_settings.cache_clear()
+
+
+def test_a_model_that_only_thinks_is_found_out_before_it_is_relied_on(api, server):
+    fake = server({"slow-thinker": "thinks"}, configured="slow-thinker")
+    # Before anything has been asked, the status says only what is configured, and that it is unchecked.
+    before = api.get(f"{V}/home/coach").json()
+    assert before["available"] is True and before["checked"] is False and before["model"] == "slow-thinker"
+    warm = api.post(f"{V}/home/coach/warmup").json()
+    assert warm["ok"] is False and warm["model"] is None
+    assert "slow-thinker" in warm["reason"] and "來不及" in warm["reason"]
+    assert warm["fix"] == "改用可以即時回答的模型：bash scripts/setup-vlm.sh good-vlm"
+    after = api.get(f"{V}/home/coach").json()
+    assert after["available"] is False and after["checked"] is True and after["reason"] == warm["reason"]
+    # Nothing is said on its behalf: a look is refused, and the closing words fall back to the fixed ones.
+    assert look(api, "rep").status_code == 409
+    assert api.post(f"{V}/home/summary", json={"facts": {"reps": 8}}).json() == {"text": None, "reason": "noModel"}
+    # It was asked once, and the list of installed models was read. Nothing else: no download, no other address.
+    assert {(m, u) for m, u, _ in fake.calls} == {("POST", "http://127.0.0.1:9/v1/chat/completions"), ("GET", "http://127.0.0.1:9/v1/models")}
+
+
+def test_another_model_already_installed_takes_over_and_the_status_says_so(api, server):
+    fake = server({"slow-thinker": "thinks", "good-vlm": "answers", "unrelated": "answers"}, configured="slow-thinker")
+    warm = api.post(f"{V}/home/coach/warmup").json()
+    assert warm["ok"] is True and warm["model"] == "good-vlm" and warm["configured"] == "slow-thinker"
+    assert warm["note"] == "設定的模型 slow-thinker 會先寫一長段推理，來不及在幾秒內回答，所以改用這台電腦上已經安裝的 good-vlm"
+    status = api.get(f"{V}/home/coach").json()
+    assert status == {"available": True, "checked": True, "model": "good-vlm", "configured": "slow-thinker", "note": warm["note"], "reason": None, "fix": None}
+    # Only models named in the settings are tried, never just any model that happens to be installed.
+    assert [m for _, _, m in fake.calls if m] == ["slow-thinker", "good-vlm"]
+    # The check is remembered: asking again does not ask the models again.
+    n = len(fake.calls)
+    api.post(f"{V}/home/coach/warmup")
+    assert len(fake.calls) == n
+
+
+def test_a_fallback_that_is_not_installed_is_never_fetched(api, server):
+    fake = server({"slow-thinker": "thinks"}, configured="slow-thinker", fallbacks="good-vlm, other-vlm")
+    assert api.post(f"{V}/home/coach/warmup").json()["ok"] is False
+    assert [m for _, _, m in fake.calls if m] == ["slow-thinker"]
+
+
+def test_a_model_that_answers_is_used_as_configured(api, server):
+    fake = server({"plain-vlm": "answers", "good-vlm": "answers"}, configured="plain-vlm")
+    warm = api.post(f"{V}/home/coach/warmup").json()
+    assert warm["ok"] is True and warm["model"] == "plain-vlm" and warm["note"] is None
+    assert [m for _, _, m in fake.calls if m] == ["plain-vlm"]
+
+
+def test_a_server_that_is_not_running_is_reported_as_such(api, server):
+    fake = server({"plain-vlm": "answers"}, configured="plain-vlm")
+    fake.down = True
+    warm = api.post(f"{V}/home/coach/warmup").json()
+    assert warm["ok"] is False and warm["reason"] == "這台電腦上的 AI 模型沒有回應" and "Ollama" in warm["fix"]
+    # It is asked again soon after, not ten minutes later: here the server comes back.
+    fake.down = False
+    vlm.forget()
+    assert api.post(f"{V}/home/coach/warmup").json()["ok"] is True

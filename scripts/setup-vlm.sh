@@ -9,8 +9,9 @@
 #   bash scripts/setup-vlm.sh gemma3:4b       # another vision model from the Ollama library
 #
 # What it does, in order: finds or installs Ollama, starts it, downloads the
-# model (about 3 GB), writes the model's address into .env, and times three
-# requests so you know what delay to expect. Safe to run again.
+# model (about 3 GB), checks that the model can answer a coaching question
+# within the coach's budget, writes the model's address into .env only if it
+# can, and times a few requests so you know what delay to expect. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -80,7 +81,39 @@ if [ -z "${CHOSEN}" ]; then
 fi
 say "使用模型：${CHOSEN}"
 
-say "== 4/5 寫入 .env =="
+say "== 4/5 確認模型來得及回答，再寫入 .env =="
+# A model can download fine and still be useless here: one that writes out a long chain of reasoning before it
+# answers spends the coach's whole budget on that and returns nothing. So it is asked a question of the real
+# size first, and .env is only changed when it answers.
+READY="$(CHOSEN="${CHOSEN}" BASE="${BASE}" python3 - <<'PYEOF' || true
+import json, os, urllib.request
+system = "你是復健訓練站的動作教練助手。你只做一件事：依照「可以提醒的重點」判斷有沒有需要提醒的地方，如果有，用一句話說該怎麼做。不可以提到疼痛、疾病、次數或角度。advice 用臺灣的繁體中文，只有一句，最多 20 個字。只輸出一個 JSON 物件，不要其他文字：{\"issue\": \"代號\", \"advice\": \"一句話\"}"
+user = "動作：雙手側舉\n可以提醒的重點（issue 只能填這些代號，或 none、unsure）：\n- amplitude：差一點點，手再高一點。\n- comp:shrug：肩膀放鬆，不要聳起來。\n系統數據：現在的階段：正在做動作，還沒到目標；左邊比較低。"
+payload = {"model": os.environ["CHOSEN"], "max_tokens": 64, "temperature": 0, "stream": False, "response_format": {"type": "json_object"},
+           "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+try:
+    req = urllib.request.Request(os.environ["BASE"] + "/v1/chat/completions", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        message = json.loads(r.read())["choices"][0]["message"]
+except Exception:
+    print("down")
+    raise SystemExit(0)
+print("ok" if "{" in (message.get("content") or "") else "thinking" if message.get("reasoning") or message.get("thinking") else "silent")
+PYEOF
+)"
+if [ "${READY}" != "ok" ]; then
+  if [ "${READY}" = "thinking" ]; then
+    say "${CHOSEN} 會先寫一長段推理，來不及在幾秒內回答教練的問題，所以不適合用在這裡。"
+  elif [ "${READY}" = "silent" ]; then
+    say "${CHOSEN} 對教練的問題沒有給出答案，所以不適合用在這裡。"
+  else
+    say "${CHOSEN} 沒有回應。"
+  fi
+  say ".env 沒有更動，原本的設定照舊。建議使用預設的模型："
+  say "    bash scripts/setup-vlm.sh"
+  exit 1
+fi
+say "${CHOSEN} 可以在限定的長度內回答。"
 [ -f .env ] || cp .env.example .env
 PY="python3"
 [ -x api/.venv/bin/python ] && PY="api/.venv/bin/python"
@@ -134,8 +167,8 @@ for i, img in enumerate(shots):
 if times:
     times.sort()
     print(f"每看一張新畫面大約需要 {times[len(times) // 2]:.1f} 秒（中位數）。")
-    print("超過 3 秒的話，提醒會在動作做完一兩下之後才出現；可以改用較小的模型再量一次，例如：")
-    print("    bash scripts/setup-vlm.sh qwen3-vl:2b")
+    print("超過 3 秒的話，AI 教練的話會在動作做完一兩下之後才出現。即時的計次和提醒不受影響：那是骨架規則算的，不經過這個模型。")
+    print("較小的模型不一定比較快：qwen3-vl:2b 在 MacBook Air M5 上實測每張約 8 秒，而且會先推理、常常答不出來，不建議使用。")
 PYEOF
 
 say ""

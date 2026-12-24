@@ -18,7 +18,7 @@ const STEP = 1000 / 30
 
 interface Call { url: string; body: { mode?: string; exerciseId?: string; image?: string; facts?: Record<string, unknown> } }
 
-function world(actorOpts: HomeActorOptions, answer: (call: Call) => unknown, kind: 'camera' | 'replay' = 'camera') {
+function world(actorOpts: HomeActorOptions, answer: (call: Call) => unknown, kind: 'camera' | 'replay' | 'none' = 'camera', warmup?: Record<string, unknown>) {
   const calls: Call[] = []
   const said: SpeechLine[] = []
   let clock = 1000
@@ -26,7 +26,7 @@ function world(actorOpts: HomeActorOptions, answer: (call: Call) => unknown, kin
   vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
     const call: Call = { url, body: init?.body ? JSON.parse(init.body) : {} }
     calls.push(call)
-    const out = url.endsWith('/coach') ? { available: true, model: 'test-vlm', reason: null } : url.endsWith('/warmup') ? { ok: true } : answer(call)
+    const out = url.endsWith('/coach') ? { available: true, checked: false, model: 'test-vlm', reason: null } : url.endsWith('/warmup') ? (warmup ?? { ok: true, model: 'test-vlm', note: null }) : answer(call)
     return { ok: true, json: async () => out }
   })
   const session = new HomeSession(
@@ -70,7 +70,7 @@ describe('the home coach and the local model', () => {
       return { source: 'vlm', issue: 'comp:shrug', advice: '肩膀放鬆一點。', ms: 900, rejected: null, modelView: null }
     })
     await w.coach.init(true)
-    expect(w.coach.status).toEqual({ state: 'ready', model: 'test-vlm', reason: null })
+    expect(w.coach.status).toEqual({ state: 'ready', model: 'test-vlm', reason: null, note: null })
     const end = await w.run((v) => v.stage === 'done')
     const looks = w.calls.filter((c) => c.url.endsWith('/look'))
     expect(looks[0]!.body.mode).toBe('setup')
@@ -141,5 +141,29 @@ describe('the home coach and the local model', () => {
     await w.coach.init(true)
     expect(w.coach.status.state).toBe('unavailable')
     expect(w.coach.status.reason).toContain('還沒有安裝')
+  })
+
+  it('does not pose as a watching coach when the model is installed but cannot answer in time', async () => {
+    const w = world({}, () => ({ source: 'vlm', issue: 'amplitude', advice: '手再抬高一點' }), 'camera', { ok: false, model: null, reason: '設定的 AI 模型（slow-thinker）會先寫一長段推理，來不及在幾秒內回答', fix: '改用可以即時回答的模型：bash scripts/setup-vlm.sh good-vlm' })
+    await w.coach.init(true)
+    expect(w.coach.status).toMatchObject({ state: 'unavailable', model: null, reason: '設定的 AI 模型（slow-thinker）會先寫一長段推理，來不及在幾秒內回答', fix: '改用可以即時回答的模型：bash scripts/setup-vlm.sh good-vlm' })
+    await w.run((v) => v.stage === 'done')
+    // The session ran by the rules alone; the model was never shown a picture.
+    expect(w.calls.filter((c) => c.url.endsWith('/look'))).toHaveLength(0)
+    expect(w.said.some((l) => l.text === '手再抬高一點')).toBe(false)
+  })
+
+  it('says which model is answering when it is not the configured one', async () => {
+    const note = '設定的模型 slow-thinker 會先寫一長段推理，來不及在幾秒內回答，所以改用這台電腦上已經安裝的 good-vlm'
+    const w = world({}, () => ({ source: 'none', issue: null, advice: null, ms: 1, rejected: null, modelView: 'none' }), 'camera', { ok: true, model: 'good-vlm', note })
+    await w.coach.init(true)
+    expect(w.coach.status).toEqual({ state: 'ready', model: 'good-vlm', reason: null, note })
+  })
+
+  it('is off, and says why, in a session with no camera', async () => {
+    const w = world({}, () => ({}), 'none')
+    await w.coach.init(true)
+    expect(w.coach.status).toMatchObject({ state: 'off', reason: '這一次沒有用鏡頭' })
+    expect(w.calls).toHaveLength(0)
   })
 })

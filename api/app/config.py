@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # How long to wait for the model's answer about one still. A small model on a laptop needs several
     # seconds for each new picture; past this the question is given up and nothing is said.
     vlm_timeout_s: float = 12.0
+    # Models tried, in order, when the configured one cannot answer in time (for example a "thinking" model that
+    # spends its whole budget reasoning). Only ones already installed on the same local server are used; nothing
+    # is ever downloaded. Empty turns this off.
+    vlm_fallback_models: str = "qwen3-vl:4b-instruct"
 
     pose_series_retention_days: int = 90
     family_remember_days: int = 30

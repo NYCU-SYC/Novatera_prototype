@@ -21,11 +21,40 @@ import type { HomeResult, HomeView } from './engine/types'
  * slow, or its answer does not pass the check, nothing is said and the rules
  * carry on alone.
  */
+const API = '/api/v1/home'
+
 export interface CoachStatus {
-  /** `checking` until the first answer; `off` when the person switched the coach off or the picture is the stand-in figure. */
+  /** `checking` until the model has answered a test question; `off` when the person switched the coach off or there is no camera picture. */
   state: 'checking' | 'ready' | 'unavailable' | 'off'
+  /** The model that is answering. */
   model: string | null
   reason: string | null
+  /** Why the model in use is not the one in the settings, when it is not. */
+  note?: string | null
+  /** What whoever set the machine up can do about `reason`. */
+  fix?: string | null
+}
+
+/** What the server says about the model after asking it a test question. */
+interface Readiness { ok?: boolean; model?: string | null; note?: string | null; reason?: string | null; fix?: string | null; detail?: string }
+
+/**
+ * Whether a local model is there and can answer in time. Asking is what loads it into memory, so this is also the warm-up.
+ * A model that is installed but cannot answer in time (one that writes out a long chain of reasoning first, say) comes
+ * back as unavailable, with the reason: it must not be shown as a coach who is watching.
+ */
+export async function coachReadiness(): Promise<CoachStatus> {
+  try {
+    const r = await fetch(`${API}/coach`)
+    const s = (await r.json()) as { available?: boolean; reason?: string | null; fix?: string | null; detail?: string }
+    if (!r.ok || !s.available) return { state: 'unavailable', model: null, reason: s.reason ?? s.detail ?? 'AI 教練目前不能使用', fix: s.fix ?? null }
+    const w = await fetch(`${API}/coach/warmup`, { method: 'POST' })
+    const ready = (await w.json()) as Readiness
+    if (w.ok && ready.ok) return { state: 'ready', model: ready.model ?? null, reason: null, note: ready.note ?? null }
+    return { state: 'unavailable', model: null, reason: ready.reason ?? ready.detail ?? 'AI 模型沒有回應', fix: ready.fix ?? null }
+  } catch {
+    return { state: 'unavailable', model: null, reason: '連不上這台電腦上的服務' }
+  }
 }
 
 export interface CoachStats {
@@ -46,7 +75,6 @@ interface LookReply { source: 'vlm' | 'rule' | 'none'; issue: string | null; adv
 
 const STALE_MS = 12_000
 const STILL_WIDTH = 448
-const API = '/api/v1/home'
 
 export class HomeCoach {
   status: CoachStatus = { state: 'checking', model: null, reason: null }
@@ -77,15 +105,8 @@ export class HomeCoach {
       this.onChange()
       return
     }
-    try {
-      const r = await fetch(`${API}/coach`)
-      const s = (await r.json()) as { available?: boolean; model?: string | null; reason?: string | null; detail?: string }
-      this.status = r.ok && s.available ? { state: 'ready', model: s.model ?? null, reason: null } : { state: 'unavailable', model: null, reason: s.reason ?? s.detail ?? 'AI 教練目前不能使用' }
-    } catch {
-      this.status = { state: 'unavailable', model: null, reason: '連不上這台電腦上的服務' }
-    }
+    this.status = await coachReadiness()
     this.onChange()
-    if (this.status.state === 'ready') void fetch(`${API}/coach/warmup`, { method: 'POST' }).catch(() => undefined)
   }
 
   stop(): void {

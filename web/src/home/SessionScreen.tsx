@@ -453,7 +453,7 @@ function CoachPanel({ snap }: { snap: HomeSnapshot }) {
           ? '這一次沒有用鏡頭，我看不到您。我會帶著您做、幫您數，但不會說您做得對不對。'
           : coach.state === 'off'
           ? `AI 教練沒有開：${coach.reason ?? ''}。動作由骨架規則判斷，提醒是固定句子。`
-          : 'AI 教練這次沒有上場，動作由骨架規則判斷，提醒是固定句子。'
+          : `AI 教練這次沒有上場${coach.reason ? `：${coach.reason}` : ''}。動作由骨架規則判斷，提醒是固定句子。`
   return (
     <aside className="hm-coach" data-quiet data-thinking={coach.thinking}>
       <span className="hm-coach-face"><Leaf aria-hidden /></span>

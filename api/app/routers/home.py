@@ -26,9 +26,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..catalog import exercises
 from ..config import get_settings
-from ..net import is_local_peer, vlm_is_local
+from ..net import is_local_peer
 from ..schemas import Camel
 from ..services import posture
+from ..services import vlm
 from ..services.llm import ELDER_BANNED, ELDER_PATTERNS, grounded, numbers_in
 
 router = APIRouter(prefix="/home", tags=["home"])
@@ -47,19 +48,13 @@ def local_peer(request: Request) -> str:
 
 
 def _model() -> tuple[str, str] | None:
-    s = get_settings()
-    if not s.vlm_base_url or not s.vlm_model or not vlm_is_local(s.vlm_base_url):
-        return None
-    return s.vlm_base_url.rstrip("/"), s.vlm_model
+    """The local server and the model that has been checked to answer in time (see services/vlm.py)."""
+    choice = vlm.resolve().choice
+    return (choice.base, choice.model) if choice else None
 
 
 def _unavailable() -> str | None:
-    s = get_settings()
-    if not s.vlm_base_url or not s.vlm_model:
-        return "這台電腦還沒有安裝本機視覺模型（執行 scripts/setup-vlm.sh）"
-    if not vlm_is_local(s.vlm_base_url):
-        return "視覺模型的位址不在本機或區域網路內，為了不讓影像離開家裡，已停用"
-    return None
+    return vlm.unavailable_reason() or vlm.resolve().reason
 
 
 def _image(data: str) -> str:
@@ -80,34 +75,47 @@ def _ask(base: str, model: str, messages: list[dict], max_tokens: int, timeout: 
                                                             "response_format": {"type": "json_object"}, "messages": messages})
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"] or ""
+    except httpx.TimeoutException:
+        # Slow on this one picture. The model is still the right one; nothing is said this time.
+        return None, round((time.monotonic() - started) * 1000)
     except Exception:
+        # The server or the model has gone: check again before the next question.
+        vlm.forget()
         return None, round((time.monotonic() - started) * 1000)
     return text, round((time.monotonic() - started) * 1000)
 
 
 @router.get("/coach")
 def coach_status(peer: str = Depends(local_peer)) -> dict:
-    """Whether the AI coach can be used from here, and why not when it cannot."""
-    reason = _unavailable()
-    found = _model()
-    return {"available": reason is None, "model": found[1] if found else None, "reason": reason}
+    """Whether the AI coach can be used from here, and why not when it cannot.
+
+    Cheap: it reads the settings and whatever the last check found. ``checked`` is false until
+    ``/coach/warmup`` has actually asked the model a question.
+    """
+    reason = vlm.unavailable_reason()
+    if reason:
+        return {"available": False, "checked": True, "model": None, "configured": None, "note": None, "reason": reason, "fix": None}
+    last = vlm.known()
+    configured = vlm.configured()
+    if last is None:
+        return {"available": True, "checked": False, "model": configured[1] if configured else None, "configured": configured[1] if configured else None, "note": None, "reason": None, "fix": None}
+    c = last.choice
+    return {"available": c is not None, "checked": True, "model": c.model if c else None, "configured": configured[1] if configured else None,
+            "note": c.note if c else None, "reason": last.reason, "fix": last.fix}
 
 
 @router.post("/coach/warmup")
 def coach_warmup(peer: str = Depends(local_peer)) -> dict:
-    """Asks the model for one word, so that it is in memory before the first movement. No picture is sent."""
-    found = _model()
-    if not found:
-        return {"ok": False, "ms": 0, "model": None}
-    base, model = found
+    """Finds the model that can answer in time and leaves it in memory, before the first movement. No picture is sent."""
+    if vlm.unavailable_reason():
+        return {"ok": False, "ms": 0, "model": None, "configured": None, "note": None, "reason": vlm.unavailable_reason(), "fix": None}
     started = time.monotonic()
-    try:
-        with httpx.Client(timeout=120) as http:
-            r = http.post(base + "/chat/completions", json={"model": model, "max_tokens": 4, "temperature": 0, "stream": False, "messages": [{"role": "user", "content": "好"}]})
-            r.raise_for_status()
-    except Exception:
-        return {"ok": False, "ms": round((time.monotonic() - started) * 1000), "model": model}
-    return {"ok": True, "ms": round((time.monotonic() - started) * 1000), "model": model}
+    verdict = vlm.resolve()
+    ms = round((time.monotonic() - started) * 1000)
+    configured = vlm.configured()
+    c = verdict.choice
+    return {"ok": c is not None, "ms": ms, "model": c.model if c else None, "configured": configured[1] if configured else None,
+            "note": c.note if c else None, "reason": verdict.reason, "fix": verdict.fix}
 
 
 class LookFacts(Camel):

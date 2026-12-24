@@ -6,6 +6,7 @@ import { HOME_PLANS } from './engine/plans'
 import type { HomePlan } from './engine/types'
 import { DemoFlow, PlanFlow } from './Flow'
 import { forgetEverything, patchProfile, useHistory, useProfile } from './profileStore'
+import { coachReadiness, type CoachStatus } from './coach'
 import { doneToday, streak, weekStamps } from './store'
 import './home.css'
 
@@ -283,8 +284,37 @@ function Settings() {
           )}
         </li>
       </ul>
+      <CoachCheck />
       <Link to="/home/about" className="hm-link" style={{ marginTop: '0.6em' }}><ShieldCheck aria-hidden />安全與隱私說明</Link>
     </main>
+  )
+}
+
+/**
+ * For whoever sets the machine up: is the AI coach's model there, and can it answer in time? Asked only when the
+ * button is pressed, because asking loads the model into memory. No picture is sent; it is one short text question.
+ */
+function CoachCheck() {
+  const [status, setStatus] = useState<CoachStatus | 'asking' | null>(null)
+  const check = () => {
+    setStatus('asking')
+    void coachReadiness().then(setStatus)
+  }
+  return (
+    <section className="hm-check" aria-labelledby="hm-check">
+      <h2 className="hm-h" id="hm-check">小葉教練（AI）</h2>
+      <p className="hm-note">AI 教練用的是這台電腦上的模型，畫面不會傳到外面。沒有它，動作一樣由骨架規則判斷，提醒用固定句子。</p>
+      <button type="button" className="hm-btn hm-btn--quiet" onClick={check} disabled={status === 'asking'}>{status === 'asking' ? '正在問模型，請稍等' : '檢查 AI 教練能不能用'}</button>
+      <div aria-live="polite">
+        {status && status !== 'asking' ? (
+          status.state === 'ready' ? (
+            <p className="hm-check-out" data-ok="true"><b>可以使用。</b>回答的模型：{status.model}。{status.note ? `${status.note}。` : ''}</p>
+          ) : (
+            <p className="hm-check-out" data-ok="false"><b>現在不能使用。</b>{status.reason}。{status.fix ? `（給安裝的人：${status.fix}）` : ''}</p>
+          )
+        ) : null}
+      </div>
+    </section>
   )
 }
 

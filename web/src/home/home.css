@@ -1191,3 +1191,23 @@
   }
 }
 
+
+/* settings: the check of the AI coach's model */
+.hm-check {
+  display: grid;
+  gap: 0.5em;
+  margin-top: 0.4em;
+}
+.hm-check-out {
+  padding: 0.7em 0.9em;
+  border-radius: 0.8em;
+  border: 2px solid var(--line);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.hm-check-out[data-ok='true'] {
+  border-color: var(--green);
+}
+.hm-check-out[data-ok='false'] {
+  border-color: #b85c00;
+}

@@ -21,7 +21,7 @@ import { LandmarkCompare } from '@/design/LandmarkCompare'
 import { CameraPoseSource } from '@/perception/cameraSource'
 import type { PoseSource } from '@/perception/source'
 import { StationApp } from './StationApp'
-import { HandRing, Stage } from './components/parts'
+import { HandRing, SelfPanel, Stage } from './components/parts'
 import { Outbox } from './runtime/outbox'
 import { POSE_HZ, PoseRecorder } from './runtime/poseRecorder'
 import { StationRuntime } from './runtime/StationRuntime'
@@ -522,7 +522,7 @@ function AfterPage({ runtime, after, onDone, demo }: { runtime: StationRuntime; 
             <LandmarkCompare levels={current.levels} then={current.then} now={current.now} thenLabel={current.thenLabel ?? '之前'} />
           ) : null}
           <div className="st-row" style={{ marginTop: 'calc(3 * var(--u))' }}>
-            <HandRing progress={progress} size={14} />
+            <SelfPanel runtime={runtime} tone="plain" mirror={view.client?.mirror ?? true} hand={progress} size={34} />
             <span className="st-aux st-muted">{index + 1 < items.length ? '舉手看下一個動作' : '舉手結束'}</span>
           </div>
         </div>
@@ -628,6 +628,7 @@ function CoachPage({ runtime, client, register, onClose, demo }: { runtime: Stat
         <div className="st-stack" style={{ justifyItems: 'start', textAlign: 'left' }}>
           <p className="st-command" aria-live="polite">{said}</p>
           <p className="st-aux st-muted">{state === 'thinking' ? '我想一下' : state === 'speaking' ? '我在說' : '想問哪一個，請舉手'}</p>
+          <SelfPanel runtime={runtime} tone="plain" mirror={client.mirror} size={44} />
         </div>
         <div className="st-stack" style={{ justifyItems: 'stretch' }}>
           {choices.map((c, i) => (

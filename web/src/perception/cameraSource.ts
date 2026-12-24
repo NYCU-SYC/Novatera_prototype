@@ -31,6 +31,9 @@ export class CameraPoseSource implements PoseSource {
   private lastVideoTime = -1
   private lastTs = 0
   private probe: CanvasRenderingContext2D | null = null
+  private holder: HTMLDivElement | null = null
+  private lastFrameAt = 0
+  private watchdog: ReturnType<typeof setInterval> | null = null
   private brightness: number | null = null
   private brightnessAt = 0
   private frameTimes: number[] = []
@@ -104,8 +107,16 @@ export class CameraPoseSource implements PoseSource {
     const video = document.createElement('video')
     video.playsInline = true
     video.muted = true
+    video.autoplay = true
     video.srcObject = this.stream
     this.video = video
+    // A browser pauses a video the moment it is taken out of the page, and a
+    // paused video delivers no frames: recognition would stop without any
+    // error. The pages that show the picture come and go during a session, so
+    // the video is kept in the page at all times (see `park`) and, should it
+    // ever be paused anyway, started again at once.
+    this.park(video)
+    video.addEventListener('pause', this.resume)
     try {
       await video.play()
     } catch {
@@ -141,7 +152,44 @@ export class CameraPoseSource implements PoseSource {
     this.probe = canvas.getContext('2d', { willReadFrequently: true })
     this.running = true
     this.set('running')
+    for (const track of this.stream.getVideoTracks()) {
+      track.addEventListener('ended', () => {
+        if (!this.running) return
+        this.running = false
+        this.set('error', '鏡頭中斷了')
+      })
+    }
+    this.watch()
     this.schedule()
+  }
+
+  /**
+   * Frames can stop without any error: the video was paused, or the camera
+   * went quiet. Once a second this checks that frames are still arriving
+   * while the page is in view, tries to restart the picture, and reports a
+   * fault if that does not help. A page that is not in view gets no frames
+   * from the browser at all; that is not a fault and is left alone.
+   */
+  private watch(): void {
+    this.lastFrameAt = performance.now()
+    let visibleSince: number | null = performance.now()
+    if (this.watchdog) clearInterval(this.watchdog)
+    this.watchdog = setInterval(() => {
+      if (!this.running) return
+      if (document.visibilityState !== 'visible') {
+        visibleSince = null
+        return
+      }
+      const now = performance.now()
+      if (visibleSince === null) visibleSince = now
+      const stalledMs = now - Math.max(this.lastFrameAt, visibleSince)
+      if (stalledMs > 10_000) {
+        this.running = false
+        this.set('error', '鏡頭畫面停住了')
+      } else if (stalledMs > 1500) {
+        this.resume()
+      }
+    }, 1000)
   }
 
   stop(): void {
@@ -150,9 +198,43 @@ export class CameraPoseSource implements PoseSource {
     this.stream = null
     this.landmarker?.close()
     this.landmarker = null
-    if (this.video) this.video.srcObject = null
+    if (this.video) {
+      this.video.removeEventListener('pause', this.resume)
+      this.video.srcObject = null
+      this.video.remove()
+    }
     this.video = null
+    if (this.watchdog) clearInterval(this.watchdog)
+    this.watchdog = null
+    this.holder?.remove()
+    this.holder = null
     this.set('idle')
+  }
+
+  /**
+   * Puts the video where it cannot be seen but still counts as part of the
+   * page. A page that shows the picture takes it from here and hands it back
+   * when it closes.
+   */
+  park(video: HTMLVideoElement): void {
+    if (!this.holder) {
+      const holder = document.createElement('div')
+      holder.setAttribute('aria-hidden', 'true')
+      holder.dataset.role = 'camera-holder'
+      holder.style.cssText = 'position:fixed;left:0;top:0;width:16px;height:9px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1'
+      document.body.append(holder)
+      this.holder = holder
+    }
+    if (video.parentElement !== this.holder) this.holder.append(video)
+  }
+
+  private resume = (): void => {
+    const video = this.video
+    if (!this.running && this.status !== 'starting') return
+    if (!video || !this.stream?.active || !video.paused) return
+    void video.play().catch(() => {
+      // Nothing more to do here; `watch` reports a picture that stays stopped.
+    })
   }
 
   private schedule(): void {
@@ -183,6 +265,7 @@ export class CameraPoseSource implements PoseSource {
         this.inference.add(t1 - t0)
         this.captureToPose.add(t1 - presentedAt)
         this.frameTimes.push(t1)
+        this.lastFrameAt = t1
         const first = result.landmarks[0]
         const frame: PoseFrame = {
           t: ts,

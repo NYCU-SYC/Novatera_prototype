@@ -255,6 +255,22 @@ button.st-exit {
 .st-self[data-mirror='true'] canvas {
   transform: scaleX(-1);
 }
+/* On pages where the picture is an aid: a fixed width and the camera's own shape. */
+.st-self[data-fixed='true'] {
+  aspect-ratio: 4 / 3;
+  flex: none;
+  justify-self: center;
+}
+/* The raise-your-hand ring, placed on the person's own picture so the hand and the ring are seen together. */
+.st-self-hand {
+  position: absolute;
+  right: calc(var(--u) * 1.5);
+  bottom: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 0.8);
+  border-radius: 50%;
+  background: var(--st-surface);
+  z-index: 2;
+}
 .st-self[data-tone='unclear'] video {
   filter: grayscale(1) brightness(0.8);
 }

@@ -5,7 +5,7 @@ import { DEFAULT_PARAMS } from '@/core/params'
 import type { CheckState, StationView } from '@/core/session/director'
 import type { SourceStatus } from '@/perception/source'
 import { DemoFigure } from './components/DemoFigure'
-import { Breath, Caption, HandRing, Lights, SelfPanel, Stage, Stamps, cueLabel } from './components/parts'
+import { Breath, Caption, Lights, SelfPanel, Stage, Stamps, cueLabel } from './components/parts'
 import type { StationRuntime, StationState } from './runtime/StationRuntime'
 import './station.css'
 
@@ -102,7 +102,7 @@ function Notice({ title, detail, caption }: { title: string; detail: string; cap
 }
 
 /** 長-03. Between two elders the screen names nobody. */
-function Standby({ view }: PageProps) {
+function Standby({ view, runtime }: PageProps) {
   if (view.mode === 'institution') {
     return (
       <div className="st-center">
@@ -121,29 +121,43 @@ function Standby({ view }: PageProps) {
         <Stamps days={view.weekStamps} />
       </div>
       <div className="st-center">
-        <HandRing progress={view.handRaise.progress} />
+        <SelfPanel runtime={runtime} tone="plain" mirror hand={view.handRaise.progress} size={84} />
       </div>
     </div>
   )
 }
 
+/**
+ * Says so on the person's own picture when the camera has not found them, so
+ * that a raised hand that "does nothing" has a visible reason.
+ */
+function seen(view: StationView): { tone: 'plain' | 'unclear'; label: string | null } {
+  return view.personVisible ? { tone: 'plain', label: null } : { tone: 'unclear', label: '還沒看到您' }
+}
+
 /** 長-01. One thing only: is this you? */
-function Checkin({ view, state }: PageProps) {
+function Checkin({ view, state, runtime }: PageProps) {
   const c = view.client
   if (!c) return null
+  const face = { width: 'calc(var(--u) * 22)', height: 'calc(var(--u) * 22)', fontSize: 'calc(var(--u) * 10.5)' }
   return (
-    <div className="st-split" style={{ gridTemplateColumns: 'auto 1fr auto', gap: 'calc(var(--u) * 6)' }}>
-      {c.photoUrl ? <img className="st-photo" src={c.photoUrl} alt="" /> : <div className="st-photo" aria-hidden>{c.addressAs.slice(0, 1)}</div>}
-      <div className="st-stack" style={{ justifyItems: 'start', textAlign: 'left', gap: 'calc(var(--u) * 2)' }}>
-        <p className="st-command st-muted">{view.greeting}</p>
-        <h1 className="st-name">{c.addressAs}</h1>
+    <div className="st-split" style={{ gridTemplateColumns: '1.4fr 1fr', gap: 'calc(var(--u) * 5)' }}>
+      <div className="st-stack" style={{ justifyItems: 'start', textAlign: 'left', gap: 'calc(var(--u) * 2)', alignContent: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'calc(var(--u) * 3.5)' }}>
+          {c.photoUrl ? <img className="st-photo" style={face} src={c.photoUrl} alt="" /> : <div className="st-photo" style={face} aria-hidden>{c.addressAs.slice(0, 1)}</div>}
+          <div>
+            <p className="st-command st-muted">{view.greeting}</p>
+            <h1 className="st-name">{c.addressAs}</h1>
+          </div>
+        </div>
         <p className="st-command">{view.personVisible ? '是您的話，請舉手' : '請坐到椅子上'}</p>
         <p className="st-aux st-muted">不是您？不用舉手</p>
         <Caption text={state.speech.caption} inline />
       </div>
-      <div className="st-stack">
-        <HandRing progress={view.handRaise.progress} />
-        <p className="st-aux st-muted">舉手 2 秒</p>
+      {/* The person sees their own raised hand and the ring together: without the picture there is no telling whether the camera can see them. */}
+      <div className="st-stack" style={{ justifyItems: 'stretch', gap: 'calc(var(--u) * 2)' }}>
+        <SelfPanel runtime={runtime} {...seen(view)} mirror={c.mirror} hand={view.handRaise.progress} size="wide" />
+        <p className="st-aux st-muted" style={{ textAlign: 'center' }}>舉手 2 秒，圓圈會轉滿</p>
       </div>
     </div>
   )
@@ -168,11 +182,14 @@ function Onboarding({ view, state, runtime }: PageProps) {
       </div>
       <h1 className="st-command" style={{ textAlign: 'center' }}>{lines[o.step]}</h1>
       {o.step === 0 ? (
-        <div className="st-center">
-          <div className="st-stack">
-            <HandRing progress={view.handRaise.progress} />
-            <p className="st-aux st-muted">聽得到，請舉手</p>
+        <div className="st-panels">
+          <div className="st-center">
+            <div className="st-stack">
+              <p className="st-command st-muted">聽得到，請舉手</p>
+              <Caption text={state.speech.caption} inline />
+            </div>
           </div>
+          <SelfPanel runtime={runtime} {...seen(view)} mirror={view.client?.mirror ?? true} hand={view.handRaise.progress} />
         </div>
       ) : (
         <div className="st-panels">
@@ -194,7 +211,7 @@ function Onboarding({ view, state, runtime }: PageProps) {
 }
 
 /** 長-13. Every option says how to answer it, so there is no rule to remember. */
-function Question({ view }: PageProps) {
+function Question({ view, runtime }: PageProps) {
   const q = view.question
   if (!q) return <div className="st-center"><p className="st-command">謝謝您</p></div>
   return (
@@ -213,9 +230,7 @@ function Question({ view }: PageProps) {
             </div>
           ))}
         </div>
-        <div className="st-stack">
-          <HandRing progress={view.handRaise.progress} size={26} />
-        </div>
+        <SelfPanel runtime={runtime} {...seen(view)} mirror={view.client?.mirror ?? true} hand={view.handRaise.progress} size={62} />
       </div>
       <p className="st-aux st-muted" style={{ textAlign: 'center' }}>不急，慢慢來</p>
     </div>
@@ -363,7 +378,7 @@ function Training({ view, state, runtime }: PageProps) {
 }
 
 /** 長-08. No countdown. The elder decides when to go on. */
-function Rest({ view, state }: PageProps) {
+function Rest({ view, state, runtime }: PageProps) {
   const r = view.rest
   if (!r) return null
   return (
@@ -381,10 +396,8 @@ function Rest({ view, state }: PageProps) {
             <p className="st-aux" style={{ fontSize: 'calc(var(--u) * 7.4)', fontWeight: 750 }}>{r.next}</p>
           </div>
         ) : null}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'calc(var(--u) * 3)' }}>
-          <p className="st-aux">{r.canResume ? '準備好就舉手' : '先喘口氣'}</p>
-          <HandRing progress={view.handRaise.progress} size={18} />
-        </div>
+        <p className="st-aux">{r.canResume ? '準備好就舉手' : '先喘口氣'}</p>
+        <SelfPanel runtime={runtime} {...seen(view)} mirror={view.client?.mirror ?? true} hand={r.canResume ? view.handRaise.progress : null} size={44} />
       </div>
     </div>
   )
@@ -417,7 +430,7 @@ function Summary({ view, state }: PageProps) {
 }
 
 /** 長-14. Two things only: stop, and someone is coming. */
-function StopScreen({ view, state }: PageProps) {
+function StopScreen({ view, state, runtime }: PageProps) {
   const o = view.overlay
   if (!o) return null
   if (o.kind === 'absent') {
@@ -434,8 +447,8 @@ function StopScreen({ view, state }: PageProps) {
       </div>
       {o.asking && o.kind !== 'fall' ? (
         <div className="st-stack">
-          <HandRing progress={view.handRaise.progress} size={24} />
-          <p className="st-aux" style={{ maxWidth: 'calc(var(--u) * 52)' }}>{o.kind === 'pain' ? '還可以做別的動作，請舉手' : '會痛的話，請舉手'}</p>
+          <SelfPanel runtime={runtime} {...seen(view)} mirror={view.client?.mirror ?? true} hand={view.handRaise.progress} size={56} />
+          <p className="st-aux" style={{ maxWidth: 'calc(var(--u) * 56)' }}>{o.kind === 'pain' ? '還可以做別的動作，請舉手' : '會痛的話，請舉手'}</p>
         </div>
       ) : (
         <ArrowUp aria-hidden style={{ visibility: 'hidden' }} />

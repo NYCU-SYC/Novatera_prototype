@@ -31,6 +31,7 @@ export const PHRASES = {
   // Check-in and consent to start
   'checkin.greet.morning': P('{name}，早安。'),
   'checkin.greet.afternoon': P('{name}，午安。'),
+  'checkin.greet.evening': P('{name}，晚安。'),
   'checkin.confirm': P('是您的話，請舉手。'),
   'checkin.started': P('好，我們開始。'),
   'checkin.sit': P('請坐到椅子上。'),

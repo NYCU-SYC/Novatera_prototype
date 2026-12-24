@@ -689,7 +689,8 @@ export class SessionDirector {
   private enterCheckin(): void {
     this.go('checkin')
     const hour = this.deps.wallClock().getHours()
-    this.say(hour < 12 ? 'checkin.greet.morning' : 'checkin.greet.afternoon', {}, 'instruction', 1000)
+    // The same three periods as the greeting on screen, so the voice and the page never disagree.
+    this.say(hour < 12 ? 'checkin.greet.morning' : hour < 18 ? 'checkin.greet.afternoon' : 'checkin.greet.evening', {}, 'instruction', 1000)
     this.ask({
       lines: [{ key: 'checkin.confirm' }],
       waitMs: this.deps.params['checkin.wrongPersonMs'] / 2,

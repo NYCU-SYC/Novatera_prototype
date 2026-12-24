@@ -193,6 +193,8 @@ export function SelfPanel({
   cue,
   mirror,
   outline = false,
+  hand = null,
+  size,
 }: {
   runtime: StationRuntime
   tone: PanelTone
@@ -200,6 +202,15 @@ export function SelfPanel({
   cue?: CueId | null
   mirror: boolean
   outline?: boolean
+  /** Ring progress 0..1 on pages that are waiting for a raised hand; the ring sits on the person's own picture. */
+  hand?: number | null
+  /**
+   * For pages where the picture is an aid, not the subject: a width in units,
+   * or `wide` for the full width of its column. Either way the panel keeps the
+   * camera's own shape, so a raised hand is not cropped away. Omit to fill the
+   * space given.
+   */
+  size?: number | 'wide'
 }) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -211,7 +222,12 @@ export function SelfPanel({
     const video = runtime.source.video
     if (el && video && video.parentElement !== el) el.prepend(video)
     return () => {
-      if (video && video.parentElement === el) video.remove()
+      // Hand the picture back instead of dropping it: a video taken out of
+      // the page is paused by the browser, and recognition would stop.
+      if (video && video.parentElement === el) {
+        if (runtime.source.park) runtime.source.park(video)
+        else video.remove()
+      }
     }
   }, [runtime, runtime.source.video])
 
@@ -246,10 +262,22 @@ export function SelfPanel({
   }, [runtime])
 
   return (
-    <div ref={host} className="st-panel st-self" data-tone={tone === 'plain' ? 'neutral' : tone} data-mirror={mirror}>
+    <div
+      ref={host}
+      className="st-panel st-self"
+      data-tone={tone === 'plain' ? 'neutral' : tone}
+      data-mirror={mirror}
+      data-fixed={size !== undefined}
+      style={size !== undefined ? { width: size === 'wide' ? '100%' : `calc(var(--u) * ${size})` } : undefined}
+    >
       <canvas ref={canvas} aria-hidden />
       {outline ? <Outline /> : null}
       <span className="st-panel-tag">您</span>
+      {hand !== null ? (
+        <div className="st-self-hand">
+          <HandRing progress={hand} size={typeof size === 'number' && size < 50 ? 11 : 17} />
+        </div>
+      ) : null}
       {label && tone !== 'neutral' && tone !== 'plain' ? (
         <span className="st-state" data-tone={tone}>
           {tone === 'good' ? <Check className="st-icon" aria-hidden /> : tone === 'adjust' ? <ArrowDown className="st-icon" aria-hidden /> : <EyeOff className="st-icon" aria-hidden />}

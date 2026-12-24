@@ -32,6 +32,8 @@ export interface PoseSource {
   readonly detail: string | null
   /** The live picture to show the person, when there is one. */
   readonly video: HTMLVideoElement | null
+  /** Takes the live picture back when no page is showing it, so that it keeps playing. */
+  park?(video: HTMLVideoElement): void
   readonly stats: LatencyStats
   start(): Promise<void>
   stop(): void

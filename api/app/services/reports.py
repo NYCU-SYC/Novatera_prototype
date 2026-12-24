@@ -153,6 +153,12 @@ def build_data(db: Session, client: Client, session: TrainingSession) -> tuple[d
         "corrected": sum(1 for e in feedback if e.get("type") == "corrected"),
         "safetyEvents": [{"type": e.get("type"), "kind": e.get("kind"), "via": e.get("via")} for e in safety],
         "clarityEpisodes": len(clarity),
+        # Posture reminders said by the AI coach, word for word, so the therapist can read what a model told the person.
+        "aiCoach": [
+            {"exerciseId": e.get("exerciseId"), "name": lib.get(e.get("exerciseId"), {}).get("name", e.get("exerciseId")),
+             "source": e.get("source"), "issue": e.get("issue"), "text": str(e.get("text", ""))[:60]}
+            for e in events if e.get("type") == "coach"
+        ][:40],
         "demo": session.demo,
     }
 
@@ -166,6 +172,10 @@ def build_data(db: Session, client: Client, session: TrainingSession) -> tuple[d
         exceptions.append("訓練後回答很累")
     if session.follow_along:
         exceptions.append("部分動作改為跟做，數據未驗證")
+    by_model = sum(1 for c in data["aiCoach"] if c["source"] == "vlm")
+    if by_model:
+        # Sentences written by a model that has not been validated: someone reads them before signing.
+        exceptions.append(f"AI 教練（視覺模型）對長者說了 {by_model} 句姿勢提醒，請閱讀內容")
     for it in items:
         if it["outcome"] in ("skipped:outOfReach", "skipped:persistentIssue"):
             exceptions.append(f"{it['name']}：{it['outcomeText']}")

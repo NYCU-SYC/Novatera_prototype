@@ -34,6 +34,11 @@ function closeUp(t: number, pose: SynthPose): PoseFrame {
 async function toTraining(h: Harness) {
   h.start()
   await h.run(800)
+  await toTrainingFrom(h)
+}
+
+/** The same walk for a session that has already been started (with its own plan, say). */
+async function toTrainingFrom(h: Harness) {
   await h.raiseHand() // check-in
   await h.until((x) => x.director.view.question?.id === 'wellbeing')
   await h.run(600)
@@ -259,6 +264,60 @@ describe('check-in', () => {
     const patches = h.effects.filter((e) => e.type === 'profilePatch').map((e) => (e.type === 'profilePatch' ? e.patch : {}))
     expect(patches).toContainEqual({ volume: 0.7 })
     expect(patches).toContainEqual({ needsOnboarding: false })
+  })
+})
+
+describe('posture reminders from the AI coach', () => {
+  const advice = { source: 'vlm' as const, issue: 'comp:trunkLean', text: '身體坐正一點，不要往旁邊歪。' }
+
+  it('says a reminder during a counted exercise, shows whose words they are, and keeps them for the therapist', async () => {
+    const h = new Harness()
+    await toTraining(h)
+    await h.run(2500)
+    expect(h.director.coach(advice)).toBe(true)
+    await h.run(100)
+    expect(h.spoken.at(-1)).toBe(advice.text)
+    expect(h.director.view.exercise?.coach).toEqual({ text: advice.text, source: 'vlm' })
+    // Not again straight away, however many answers come back from the model.
+    await h.run(3000)
+    expect(h.director.coach({ ...advice, text: '肩膀放鬆。' })).toBe(false)
+    // After the gap, the next one is said; the first is no longer on screen.
+    await h.run(6000)
+    expect(h.director.view.exercise?.coach).toBeNull()
+    expect(h.director.coach({ source: 'rule', issue: 'comp:shrug', text: '肩膀放鬆，不要聳起來。' })).toBe(true)
+    // Finish the session and read the record: both sentences are there, word for word, with their source.
+    h.director.staff({ type: 'endToday' })
+    await h.until(() => h.record !== undefined, REST_POSE, 120_000)
+    const said = h.record!.events.filter((e) => e.type === 'coach')
+    expect(said.map((e) => (e.type === 'coach' ? [e.source, e.issue, e.text] : null))).toEqual([
+      ['vlm', 'comp:trunkLean', advice.text],
+      ['rule', 'comp:shrug', '肩膀放鬆，不要聳起來。'],
+    ])
+  })
+
+  it('stays silent outside a counted exercise, over other speech, and when the person has stopped', async () => {
+    const h = new Harness()
+    expect(h.director.coach(advice)).toBe(false) // standby
+    h.start()
+    await h.run(800)
+    expect(h.director.coach(advice)).toBe(false) // check-in
+    await toTrainingFrom(h)
+    // Something has just been said ("開始。"): the coach does not talk over it or on its heels.
+    expect(h.director.coach(advice)).toBe(false)
+    await h.run(2500)
+    h.director.button('stop')
+    expect(h.director.coach(advice)).toBe(false) // stopped: only the stop screen speaks
+    expect(h.spoken).not.toContain(advice.text)
+  })
+
+  it('does not ask for anything while the person is past the therapist’s safe range', async () => {
+    const h = new Harness()
+    h.start({ plan: makePlan({ items: [{ exerciseId: 'arm-abduction', reps: 3, sets: 1, side: 'both', target: { left: 80, right: 80 }, safeMax: { left: 95, right: 95 } }] }) })
+    await h.run(800)
+    await toTrainingFrom(h)
+    await h.run(2500)
+    await h.until((x) => x.director.view.exercise?.guide?.fix === 'safeMax', { leftArm: 120, rightArm: 120 }, 4000)
+    expect(h.director.coach({ source: 'vlm', issue: 'amplitude', text: '手再舉高一點。' })).toBe(false)
   })
 })
 

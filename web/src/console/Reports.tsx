@@ -160,6 +160,24 @@ function ReportView({ id }: { id: string }) {
                   </table>
                 </div>
                 <p className="mt-2 text-xs text-ink-500">角度與幅度是單一攝影機的估計，供調整方案參考，不是醫療量測。</p>
+                {d.aiCoach && d.aiCoach.length > 0 ? (
+                  <div className="mt-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-[650] text-ink-600">AI 教練說過的姿勢提醒</h4>
+                      <Unvalidated label="本機視覺模型，尚未驗證" />
+                    </div>
+                    <ul className="mt-2 grid gap-1.5 text-sm">
+                      {d.aiCoach.map((c, i) => (
+                        <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-sm bg-mist px-2 py-1.5">
+                          <span className="text-ink-500">{c.name}</span>
+                          <span className="text-ink-900">{c.text}</span>
+                          <span className="text-xs text-ink-500">{c.source === 'vlm' ? '視覺模型寫的句子，已通過用語核對' : '模型的用語被擋下，改用固定句'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-xs text-ink-500">每一句都只能依據動作庫的要領。內容不合適的話，請在機構設定關閉「VLM 即時姿勢提醒」並回報。</p>
+                  </div>
+                ) : null}
               </section>
 
               <section aria-labelledby="rp-text">

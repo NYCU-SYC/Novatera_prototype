@@ -43,6 +43,9 @@ FEATURES: dict[str, dict] = {
     # Not built yet: the switch is shown, greyed out, so nobody assumes it works.
     "handTracking": {"label": "手部追蹤（握拳張開）", "phase": 2, "default": False, "elderFacing": True, "built": False},
     "vlmSceneCheck": {"label": "本機 VLM 場景檢查", "phase": 2, "default": True, "elderFacing": False},
+    # A vision model on the local network looks at a still during an exercise and says, in one sentence,
+    # how to put the posture right. It only works where a local model is configured (scripts/setup-vlm.sh).
+    "vlmPostureCoach": {"label": "VLM 即時姿勢提醒（本機視覺模型）", "phase": 2, "default": True, "elderFacing": True},
     "familyView": {"label": "家屬檢視", "phase": 4, "default": True, "elderFacing": False},
     "elderTrends": {"label": "長者端進步趨勢頁", "phase": 2, "default": True, "elderFacing": True},
     "gestureStop": {"label": "專用停止手勢（雙手胸前交叉）", "phase": 2, "default": True, "elderFacing": True},

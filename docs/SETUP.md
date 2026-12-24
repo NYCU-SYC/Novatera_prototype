@@ -64,7 +64,19 @@ NOVATERA_LLM_MODEL=（模型名稱）
 
 ### 設定本機視覺模型（選用）
 
-在機構內的電腦執行 llama.cpp server 並載入小型視覺語言模型，把位址填入 `NOVATERA_VLM_BASE_URL`（例如 `http://127.0.0.1:8080/v1`）。這項功能只用於環境檢查時的輔助判讀，結果不會替人員勾選任何項目。
+兩個功能會用到：做動作時的姿勢提醒（AI 教練），以及環境檢查時的輔助判讀。模型只能在本機或機構的區域網路內，程式會拒絕其他位址。
+
+最簡單的做法是在伺服器這台電腦上執行：
+
+```
+bash scripts/setup-vlm.sh
+```
+
+它會找到或安裝 [Ollama](https://ollama.com)、下載視覺模型（預設 `qwen3-vl:4b-instruct`，約 3 GB；也可以在指令後面指定別的模型名稱）、把 `NOVATERA_VLM_BASE_URL` 與 `NOVATERA_VLM_MODEL` 寫進 `.env`，並量三次延遲。伺服器會自動讀到新的設定，不用重啟。訓練站重新整理後，開機檢查頁的「AI 教練」會顯示已設定的模型。
+
+已經有 OpenAI 相容的本機端點（llama.cpp server、vLLM、LM Studio）時，直接把位址與模型名稱填進 `.env` 的這兩個變數即可。
+
+姿勢提醒的開關在後台「機構設定 → 功能開關 → VLM 即時姿勢提醒」。沒有設定模型、或開關關閉時，訓練照常進行，姿勢提示只來自骨架規則。運作方式與限制見 docs/ARCHITECTURE.md「AI 教練」。
 
 ## 測試
 

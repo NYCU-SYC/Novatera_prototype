@@ -1,13 +1,11 @@
 """The station's calls that involve a model or the kept skeleton data: the closing line, the coach,
 the elder's progress view, the skeleton series, and the optional scene check."""
 import base64
-import ipaddress
 import json
 import re
-import socket
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -20,8 +18,9 @@ from ..db import get_db
 from ..deps import StationCtx, UserCtx, audit, audit_user, current_station, get_client, require
 from ..hub import hub
 from ..models import Alert, PoseSeries, TrainingSession
+from ..net import is_local_peer, vlm_is_local
 from ..schemas import Camel
-from ..services import coach, landmarks, llm
+from ..services import coach, landmarks, llm, posture
 from ..services import orgs as org_service
 from ..services.sessions import week_stamps
 
@@ -141,22 +140,6 @@ def purge_expired_pose(db: Session) -> int:
 # ------------------------------------------------------------------ scene check with a local vision model
 
 
-def vlm_is_local(url: str) -> bool:
-    """True only when every address the model's host resolves to is on this machine or the private network."""
-    host = urlparse(url).hostname
-    if not host:
-        return False
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except OSError:
-        return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if not (ip.is_loopback or ip.is_private or ip.is_link_local):
-            return False
-    return bool(infos)
-
-
 SCENE_PROMPT = (
     "這是一張復健訓練站的鏡頭畫面。只回答一個 JSON 物件，不要其他文字，四個鍵都用 true、false 或 null（看不出來）："
     '{"personSeated": 畫面中有人坐在椅子上, "chairHasBack": 椅子有靠背, "clutter": 人的周圍地上有雜物, "backlit": 人背對窗戶或強光}'
@@ -230,3 +213,121 @@ def request_scene_check(station_id: uuid.UUID, ctx: UserCtx = Depends(require("s
     if not hub.send_station(station_id, {"type": "sceneCheck"}):
         raise HTTPException(503, "訓練站沒有連線")
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ posture reminders from a local vision model
+
+
+class PostureFacts(Camel):
+    """What the station's rules measured at the moment of the still. Numbers and codes only."""
+    step: str | None = None
+    sides: dict[str, float] = {}
+    lagging: str | None = None
+    rule_cue: str | None = None
+
+
+class PostureIn(Camel):
+    image: str  # a small JPEG, base64
+    exercise_id: str
+    trigger: str = "issue"
+    facts: PostureFacts = PostureFacts()
+
+
+# One station, one question at a time: a still that is asked about while another is being answered is dropped.
+_last_asked: dict[str, float] = {}
+POSTURE_MIN_GAP_S = 2.0
+
+
+def _posture_model(db: Session, ctx: StationCtx) -> tuple[str, str]:
+    """The local model's address and name, or the reason posture reminders are not available."""
+    s = get_settings()
+    if not org_service.features(db, ctx.org.id).get("vlmPostureCoach"):
+        raise HTTPException(409, "「VLM 即時姿勢提醒」功能目前關閉")
+    if not s.vlm_base_url or not s.vlm_model:
+        raise HTTPException(409, "尚未設定本機視覺模型（執行 scripts/setup-vlm.sh）")
+    if not vlm_is_local(s.vlm_base_url):
+        raise HTTPException(409, "視覺模型的位址不在本機或區域網路內，為了不讓影像離開現場，已拒絕這次要求")
+    return s.vlm_base_url.rstrip("/"), s.vlm_model
+
+
+@router.post("/station/posture-coach")
+def posture_coach(body: PostureIn, request: Request, ctx: StationCtx = Depends(current_station), db: Session = Depends(get_db)) -> dict:
+    """One still and the rules' measurements go to the local vision model; one checked sentence, or nothing, comes back.
+
+    The still is held in memory for the call and never written anywhere. What the model writes is not
+    passed on as it is: services/posture.py decides whether it may be said, and falls back to the
+    exercise's fixed sentence, or to silence, when it may not.
+    """
+    base, model = _posture_model(db, ctx)
+    # The model being local is half of it; the still must also not have travelled here from outside.
+    # (Behind a reverse proxy this sees the proxy's address: such a deployment must keep this feature off
+    # unless the proxy and the stations are on the same private network. See docs/ARCHITECTURE.md.)
+    if not is_local_peer(request.client.host if request.client else None):
+        raise HTTPException(409, "訓練站和伺服器不在同一個區域網路，為了不讓影像離開現場，已拒絕這次要求")
+    ex = exercises().get(body.exercise_id)
+    if not ex or ex.get("input") != "pose":
+        raise HTTPException(422, "這個動作不能用姿勢提醒")
+    try:
+        raw = base64.b64decode(body.image.split(",")[-1], validate=True)
+    except Exception:
+        raise HTTPException(422, "影像格式不正確") from None
+    if len(raw) > 300_000:
+        raise HTTPException(413, "影像太大")
+    key = str(ctx.station.id)
+    now = time.monotonic()
+    if now - _last_asked.get(key, -1e9) < POSTURE_MIN_GAP_S:
+        raise HTTPException(429, "上一張還在判讀")
+    _last_asked[key] = now
+
+    allowed = set(posture.correction_ids(body.exercise_id))
+    facts = {
+        "step": body.facts.step if body.facts.step in ("start", "more", "hold", "back") else None,
+        "sides": {k: max(0.0, min(1.5, float(v))) for k, v in body.facts.sides.items() if k in ("left", "right")},
+        "lagging": body.facts.lagging if body.facts.lagging in ("left", "right") else None,
+        "ruleCue": body.facts.rule_cue if body.facts.rule_cue in allowed else None,
+    }
+    payload = {
+        "model": model, "max_tokens": 80, "temperature": 0, "stream": False,
+        "messages": [
+            {"role": "system", "content": posture.SYSTEM},
+            {"role": "user", "content": [
+                {"type": "text", "text": posture.build_user_text(body.exercise_id, facts)},
+                {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(raw).decode()}},
+            ]},
+        ],
+    }
+    started = time.monotonic()
+    try:
+        with httpx.Client(timeout=get_settings().vlm_timeout_s) as http:
+            r = http.post(base + "/chat/completions", json=payload)
+            r.raise_for_status()
+            text = r.json()["choices"][0]["message"]["content"] or ""
+    except Exception:
+        # No answer in time is not an error for the person exercising: nothing is said, the rules carry on.
+        return {"source": "none", "issue": None, "advice": None, "ms": round((time.monotonic() - started) * 1000), "model": model, "rejected": "noReply", "modelView": None}
+    ms = round((time.monotonic() - started) * 1000)
+    verdict = posture.check(body.exercise_id, text, facts)
+    advice = verdict.advice
+    return {
+        "source": advice.source if advice else "none",
+        "issue": advice.issue if advice else None,
+        "advice": advice.text if advice else None,
+        "ms": ms,
+        "model": model,
+        "rejected": verdict.rejected,
+        "modelView": verdict.model_view,
+    }
+
+
+@router.post("/station/posture-coach/warmup")
+def posture_warmup(ctx: StationCtx = Depends(current_station), db: Session = Depends(get_db)) -> dict:
+    """Asks the local model for one word, so that it is in memory before the first exercise. No picture is sent."""
+    base, model = _posture_model(db, ctx)
+    started = time.monotonic()
+    try:
+        with httpx.Client(timeout=120) as http:
+            r = http.post(base + "/chat/completions", json={"model": model, "max_tokens": 4, "temperature": 0, "stream": False, "messages": [{"role": "user", "content": "好"}]})
+            r.raise_for_status()
+    except Exception:
+        return {"ok": False, "ms": round((time.monotonic() - started) * 1000), "model": model}
+    return {"ok": True, "ms": round((time.monotonic() - started) * 1000), "model": model}

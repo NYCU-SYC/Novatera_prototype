@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
+from ..net import vlm_is_local
 from ..db import get_db
 from ..deps import StationCtx, UserCtx, audit, audit_user, current_station, current_user, get_client, require
 from ..hub import hub
@@ -256,6 +257,11 @@ def station_me(ctx: StationCtx = Depends(current_station), db: Session = Depends
         "features": feats,
         "llm": bool(settings.llm_provider and settings.llm_model),
         "vlm": bool(settings.vlm_base_url),
+        # Posture reminders from the vision model: on only when the switch is on and a local model is configured.
+        "postureCoach": {
+            "enabled": bool(feats.get("vlmPostureCoach") and settings.vlm_base_url and settings.vlm_model and vlm_is_local(settings.vlm_base_url)),
+            "model": settings.vlm_model or None,
+        },
     }
 
 

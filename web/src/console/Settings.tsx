@@ -112,7 +112,7 @@ function Features({ d, onChange }: { d: SettingsData; onChange: (o?: { backToDem
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 font-[650] text-ink-900">{f.label}{f.built === false ? <Tag tone="unclear">尚未完成</Tag> : <Unvalidated />}{f.elderFacing ? <Tag tone="info">長者會用到</Tag> : null}</p>
                 <p className="mt-0.5 text-sm text-ink-600">
-                  {f.key === 'llmNarrative' || f.key === 'llmSummary' || f.key === 'aiCoach' ? (d.llm.configured ? '語言模型已設定。送出的只有去識別化的數字。' : '伺服器尚未設定語言模型：開啟後仍會使用固定句型與規則回答。') : f.key === 'vlmSceneCheck' ? '需要機構內的本機視覺模型；影像不會離開機構網路。' : f.key === 'voiceKeyword' ? '只在瀏覽器支援「裝置內語音辨識」時運作；不支援時不會啟動，也不會改用雲端辨識。' : f.key === 'gestureStop' ? '雙手在胸前交叉 2 秒視為喊停。另需在各訓練站個別開啟。' : `Roadmap 第 ${f.phase} 階段功能`}
+                  {f.key === 'llmNarrative' || f.key === 'llmSummary' || f.key === 'aiCoach' ? (d.llm.configured ? '語言模型已設定。送出的只有去識別化的數字。' : '伺服器尚未設定語言模型：開啟後仍會使用固定句型與規則回答。') : f.key === 'vlmSceneCheck' ? '需要機構內的本機視覺模型；影像不會離開機構網路。' : f.key === 'vlmPostureCoach' ? '長者做動作時，本機視覺模型看單張畫面，用一句話提醒姿勢該怎麼做。只能依據動作庫的要領，說出口前會核對；影像不儲存、不離開機構網路。需要先設定本機視覺模型（scripts/setup-vlm.sh）。尚未驗證。' : f.key === 'voiceKeyword' ? '只在瀏覽器支援「裝置內語音辨識」時運作；不支援時不會啟動，也不會改用雲端辨識。' : f.key === 'gestureStop' ? '雙手在胸前交叉 2 秒視為喊停。另需在各訓練站個別開啟。' : `Roadmap 第 ${f.phase} 階段功能`}
                 </p>
               </div>
               <Switch label={f.label} checked={f.enabled} disabled={locked || set.isPending} onChange={(v) => set.mutate({ key: f.key, enabled: v })} />

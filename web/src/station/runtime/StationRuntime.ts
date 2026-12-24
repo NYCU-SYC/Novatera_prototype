@@ -55,6 +55,8 @@ export class StationRuntime {
   readonly store: StoreApi<StationState>
   /** The latest smoothed frame, for the overlay on the person's own picture. */
   lastFrame: PoseFrame | null = null
+  /** Set when a local vision model is commenting on posture, so the screen can say so. */
+  aiCoach: { model: string | null } | null = null
   private cleanups: (() => void)[] = []
   private timer: ReturnType<typeof setInterval> | null = null
   private lastStatusAt = 0
@@ -140,6 +142,13 @@ export class StationRuntime {
     this.sounds.unlock()
     this.director.button(kind)
     this.publish()
+  }
+
+  /** A posture reminder from the AI coach; the director decides whether it is said. */
+  coach(advice: { source: 'vlm' | 'rule'; issue: string; text: string }): boolean {
+    const said = this.director.coach(advice)
+    if (said) this.publish()
+    return said
   }
 
   /** A touch or click on an answer on the question page. */

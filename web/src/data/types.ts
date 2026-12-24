@@ -232,6 +232,8 @@ export interface ReportDto {
     cuesSpoken: number
     cuesVisual: number
     safetyEvents: { type: string; kind: string; via?: string }[]
+    /** Posture reminders the AI coach said during the session, word for word. Absent on reports made before the feature existed. */
+    aiCoach?: { exerciseId: string; name: string; source: 'vlm' | 'rule'; issue: string; text: string }[]
     items: ReportItem[]
   }
   narrative?: string

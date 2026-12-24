@@ -134,6 +134,12 @@ export type SessionEvent =
   | { type: 'staff'; t: number; action: string }
   | { type: 'safety'; t: number; kind: 'fallSuspected' | 'absent' | 'returned' }
   | { type: 'answer'; t: number; question: string; answer: string; by: 'elder' | 'staff' | 'timeout' }
+  /**
+   * A posture reminder said during an exercise that did not come from the fixed feedback rules: a sentence
+   * written by the local vision model (`vlm`), or the exercise's fixed sentence used when the model's own
+   * wording was refused (`rule`). Kept word for word so a therapist can read what was said.
+   */
+  | { type: 'coach'; t: number; exerciseId: ExerciseId; source: 'vlm' | 'rule'; issue: string; text: string }
 
 export interface SessionRecord {
   /** Client-generated id, so a record saved offline keeps its identity when it syncs. */

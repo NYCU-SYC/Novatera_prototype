@@ -56,7 +56,8 @@ def db():
 
 @pytest.fixture
 def api():
-    with TestClient(app) as c:
+    # Requests arrive from this machine, as they do from a station on the same computer or network.
+    with TestClient(app, client=("127.0.0.1", 50000)) as c:
         yield c
 
 

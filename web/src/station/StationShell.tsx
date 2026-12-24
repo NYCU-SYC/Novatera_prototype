@@ -24,6 +24,7 @@ import { StationApp } from './StationApp'
 import { HandRing, SelfPanel, Stage } from './components/parts'
 import { Outbox } from './runtime/outbox'
 import { POSE_HZ, PoseRecorder } from './runtime/poseRecorder'
+import { PostureCoach } from './runtime/postureCoach'
 import { StationRuntime } from './runtime/StationRuntime'
 import './station.css'
 
@@ -38,6 +39,8 @@ interface StationMe {
   features: Record<string, boolean>
   llm: boolean
   vlm: boolean
+  /** Posture reminders from a local vision model: whether they are on, and which model. */
+  postureCoach?: { enabled: boolean; model: string | null }
 }
 
 type Compare = { exerciseId: string; name: string; levels: string[]; enough: boolean; sentence: string; then?: number; now?: number; thenLabel?: string; note?: string | null }
@@ -197,6 +200,15 @@ function Preflight({ me, onGo, onUnpair }: { me: StationMe; onGo: () => void; on
       state: voice,
       text: voice === 'ok' ? '這台裝置有中文合成語音' : voice === 'pending' ? '檢查中' : '這台裝置沒有中文合成語音：訓練會以字幕與提示音進行。',
     },
+    {
+      label: 'AI 教練',
+      state: me.postureCoach?.enabled ? 'ok' : 'warn',
+      text: me.postureCoach?.enabled
+        ? `已設定本機視覺模型（${me.postureCoach.model ?? '未命名'}）。做動作時會看畫面、用一句話提醒姿勢。尚未驗證。`
+        : me.features.vlmPostureCoach === false
+          ? '已在機構設定關閉。訓練照常進行，姿勢提示只來自骨架規則。'
+          : '還沒有設定本機視覺模型（執行 bash scripts/setup-vlm.sh）。訓練照常進行，姿勢提示只來自骨架規則。',
+    },
   ]
   const icon = (s: CheckState) =>
     s === 'ok' ? <Check className="size-5 text-leaf-600" aria-label="正常" /> : s === 'fail' ? <X className="size-5 text-vermilion-600" aria-label="有問題" /> : s === 'warn' ? <CircleAlert className="size-5 text-persimmon-600" aria-label="請留意" /> : <CircleDashed className="size-5 animate-spin text-ink-400" aria-label="檢查中" />
@@ -218,7 +230,10 @@ function Preflight({ me, onGo, onUnpair }: { me: StationMe; onGo: () => void; on
         ))}
       </ul>
       <p className="mt-4 text-sm leading-relaxed text-ink-600">
-        鏡頭畫面只在這台裝置上即時分析，不會被儲存或傳送。{me.config.buttons === 'one' ? '大按鈕接在空白鍵或 Enter 鍵：按一下就停。' : '三顆按鈕對應數字鍵 1（休息）、2（會痛）、3（找人幫忙）。'}
+        {me.postureCoach?.enabled
+          ? '鏡頭畫面不會被儲存。姿勢辨識在這台裝置上進行；AI 教練會把做動作時的單張畫面送到機構內的視覺模型，不會傳到機構外。'
+          : '鏡頭畫面只在這台裝置上即時分析，不會被儲存或傳送。'}
+        {me.config.buttons === 'one' ? '大按鈕接在空白鍵或 Enter 鍵：按一下就停。' : '三顆按鈕對應數字鍵 1（休息）、2（會痛）、3（找人幫忙）。'}
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button
@@ -309,6 +324,11 @@ function LiveStation({ me, onReload, makeSource }: { me: StationMe; onReload: ()
     })
 
     made = rt
+    // The AI coach needs a real camera picture and a local vision model; without either it simply is not there.
+    const aiCoach = me.postureCoach?.enabled && source.kind === 'camera' ? new PostureCoach(rt, me.postureCoach.model, (path, body) => api.post(path, body, 'station')) : null
+    rt.aiCoach = aiCoach ? { model: aiCoach.model } : null
+    const offAiCoach = aiCoach ? rt.store.subscribe(() => aiCoach.tick()) : () => undefined
+    if (import.meta.env.DEV) (window as unknown as { __nvCoach?: PostureCoach | null }).__nvCoach = aiCoach
     // Tests drive the replay route through this handle.
     // The development server exposes the same handle, for measuring the real camera and model. Production builds never set it.
     if (makeSource || import.meta.env.DEV) (window as unknown as { __nvStation?: StationRuntime }).__nvStation = rt
@@ -385,6 +405,7 @@ function LiveStation({ me, onReload, makeSource }: { me: StationMe; onReload: ()
       offSent()
       offState()
       offMsg()
+      offAiCoach()
       idle()
       clearInterval(retry)
       liveLink.close()

@@ -471,3 +471,148 @@ def test_seed_builds_a_labelled_demonstration_organisation(api, db, capsys):
     assert "沒有做任何變更" in capsys.readouterr().out
     assert db.scalar(select(AuditLog.id).limit(1)) is not None
     _ = (random, uuid)
+
+
+# ------------------------------------------------------------------ posture reminders from a local vision model
+
+
+def test_posture_wording_is_checked_before_anyone_hears_it():
+    from app.services import posture
+
+    ex = "arm-abduction"
+    facts = {"ruleCue": "comp:trunkLean", "sides": {"left": 0.6, "right": 0.9}}
+    fixed = "身體坐正，不要歪一邊。"
+
+    ok = posture.check(ex, '{"issue":"comp:trunkLean","advice":"身體坐正一點，不要往旁邊歪"}', facts)
+    assert ok.advice == posture.Advice("vlm", "comp:trunkLean", "身體坐正一點，不要往旁邊歪。") and ok.rejected is None
+    # Everyday words for the same part of the body are accepted; a part the exercise never mentions is not.
+    assert posture.check(ex, '{"issue":"amplitude","advice":"左邊手臂再慢慢舉高一點"}', facts).advice.source == "vlm"
+    assert posture.check(ex, '{"issue":"amplitude","advice":"手肘打直再往上舉"}', facts).rejected == "bodyPart:手肘"
+
+    refused = {
+        '{"issue":"amplitude","advice":"忍一下，手再舉高"}': "banned:忍",
+        '{"issue":"amplitude","advice":"會痛也要把手舉高"}': "banned:痛",
+        '{"issue":"amplitude","advice":"用力把手舉高"}': "banned:用力",
+        '{"issue":"amplitude","advice":"手舉到90度"}': "number",
+        '{"issue":"amplitude","advice":"再做三下就好"}': "number",
+        '{"issue":"comp:shrug","advice":"肩膀放松，不要耸起来"}': "simplified",
+        '{"issue":"comp:shrug","advice":"肩膀放鬆。手再高一點。"}': "moreThanOneSentence",
+        '{"issue":"comp:shrug","advice":"relax your shoulders"}': "notChinese",
+        '{"issue":"knee","advice":"膝蓋打直"}': "unknownIssue",
+        "好的，手再高一點": "notJson",
+    }
+    for raw, why in refused.items():
+        v = posture.check(ex, raw, facts)
+        # Refused wording is replaced by the exercise's own fixed sentence for what the rules saw.
+        assert v.rejected == why and v.advice == posture.Advice("rule", "comp:trunkLean", fixed), raw
+    # With nothing from the rules to fall back on, a refused sentence means silence.
+    assert posture.check(ex, '{"issue":"amplitude","advice":"用力把手舉高"}', {"sides": {"left": 0.5, "right": 0.5}}).advice is None
+
+    # "Nothing wrong" and "cannot tell" ask for nothing.
+    assert posture.check(ex, '{"issue":"none","advice":""}', facts) == posture.Verdict(None, model_view="none")
+    assert posture.check(ex, 'I think {"issue":"unsure","advice":""}', facts).model_view == "unsure"
+
+    # The model may not ask for more than the therapist's target: the measurement decides, not the picture.
+    at_target = {"ruleCue": None, "sides": {"left": 1.0, "right": 1.02}}
+    v = posture.check(ex, '{"issue":"amplitude","advice":"手再舉高一點"}', at_target)
+    assert v.advice is None and v.rejected == "alreadyAtTarget"
+    assert posture.check(ex, '{"issue":"amplitude","advice":"手再舉高一點"}', {"sides": {}}).rejected == "alreadyAtTarget"
+
+    # Every approved sentence in the library passes the same wording check it bounds.
+    for ex_id in posture.exercises():
+        for point in posture.coaching(ex_id):
+            assert posture._refuse(ex_id, point["text"]) in (None, "tooShort"), (ex_id, point)
+    # The model is told the coaching points and the measurements in words, with no figures to repeat.
+    told = posture.build_user_text(ex, {"step": "more", "sides": {"left": 0.62, "right": 0.91}, "lagging": "left", "ruleCue": "comp:trunkLean"})
+    assert "comp:shrug：肩膀放鬆，不要聳起來。" in told and "左邊比另一邊落後" in told and not any(ch.isdigit() for ch in told)
+
+
+def test_posture_coach_uses_only_a_local_model_and_passes_on_only_checked_wording(monkeypatch, api, world):
+    from app.config import get_settings
+    from app.routers import ai as ai_router
+
+    body = {"image": "aGVsbG8=", "exerciseId": "arm-abduction", "trigger": "issue",
+            "facts": {"step": "more", "sides": {"left": 0.6, "right": 0.9}, "lagging": "left", "ruleCue": "comp:trunkLean"}}
+    url = f"{V}/station/posture-coach"
+    assert "尚未設定" in api.post(url, json=body, headers=world.sh).json()["detail"]
+    assert api.get(f"{V}/station/me", headers=world.sh).json()["postureCoach"] == {"enabled": False, "model": None}
+
+    monkeypatch.setenv("NOVATERA_VLM_MODEL", "test-vlm")
+    monkeypatch.setenv("NOVATERA_VLM_BASE_URL", "https://8.8.8.8/v1")
+    get_settings.cache_clear()
+    try:
+        r = api.post(url, json=body, headers=world.sh)
+        assert r.status_code == 409 and "不讓影像離開現場" in r.json()["detail"]
+        assert api.get(f"{V}/station/me", headers=world.sh).json()["postureCoach"]["enabled"] is False
+
+        monkeypatch.setenv("NOVATERA_VLM_BASE_URL", "http://127.0.0.1:9/v1")
+        get_settings.cache_clear()
+        assert api.get(f"{V}/station/me", headers=world.sh).json()["postureCoach"] == {"enabled": True, "model": "test-vlm"}
+
+        sent: list[dict] = []
+        reply = {"text": '{"issue":"comp:trunkLean","advice":"身體坐正一點，不要往旁邊歪"}', "fail": False}
+
+        class FakeClient:
+            def __init__(self, *a, **k): pass
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def post(self, target, json):  # noqa: A002
+                sent.append({"url": target, "json": json})
+                if reply["fail"]:
+                    raise RuntimeError("no model")
+                class R:
+                    def raise_for_status(self): pass
+                    def json(self): return {"choices": [{"message": {"content": reply["text"]}}]}
+                return R()
+
+        monkeypatch.setattr(ai_router.httpx, "Client", FakeClient)
+        monkeypatch.setattr(ai_router, "POSTURE_MIN_GAP_S", 0.0)
+
+        out = api.post(url, json=body, headers=world.sh).json()
+        assert out["source"] == "vlm" and out["advice"] == "身體坐正一點，不要往旁邊歪。" and out["issue"] == "comp:trunkLean" and out["model"] == "test-vlm"
+        # What went to the model: the instructions, the coaching points, the measurements in words, one picture. Nobody's name.
+        request = sent[-1]
+        assert request["url"] == "http://127.0.0.1:9/v1/chat/completions"
+        system, user = request["json"]["messages"]
+        assert "只能依據「可以提醒的重點」" in system["content"]
+        text = next(part["text"] for part in user["content"] if part["type"] == "text")
+        assert "comp:trunkLean：身體坐正，不要歪一邊。" in text and "王" not in text and "陳" not in text
+        assert sum(1 for part in user["content"] if part["type"] == "image_url") == 1
+
+        # Wording that fails the check is never passed on; the fixed sentence for what the rules saw is.
+        reply["text"] = '{"issue":"amplitude","advice":"忍著痛把手舉到九十度"}'
+        out = api.post(url, json=body, headers=world.sh).json()
+        assert out["source"] == "rule" and out["advice"] == "身體坐正，不要歪一邊。" and out["rejected"]
+        # A rule cue the exercise does not have is not taken from the station.
+        odd = {**body, "facts": {**body["facts"], "ruleCue": "comp:made-up"}}
+        out = api.post(url, json=odd, headers=world.sh).json()
+        assert out["source"] == "none" and out["advice"] is None
+        # No answer from the model is not an error: nothing is said.
+        reply["fail"] = True
+        out = api.post(url, json=body, headers=world.sh).json()
+        assert out == {"source": "none", "issue": None, "advice": None, "ms": out["ms"], "model": "test-vlm", "rejected": "noReply", "modelView": None}
+        reply["fail"] = False
+
+        # A still that reached the server from outside the local network is refused, whatever the model's address.
+        from app.net import is_local_peer
+        assert is_local_peer("127.0.0.1") and is_local_peer("192.168.1.30") and not is_local_peer("8.8.8.8") and not is_local_peer(None)
+        monkeypatch.setattr(ai_router, "is_local_peer", lambda host: False)
+        r = api.post(url, json=body, headers=world.sh)
+        assert r.status_code == 409 and "不在同一個區域網路" in r.json()["detail"]
+        monkeypatch.setattr(ai_router, "is_local_peer", is_local_peer)
+
+        # One still at a time for each station.
+        monkeypatch.setattr(ai_router, "POSTURE_MIN_GAP_S", 60.0)
+        assert api.post(url, json=body, headers=world.sh).status_code == 429
+        monkeypatch.setattr(ai_router, "POSTURE_MIN_GAP_S", 0.0)
+
+        # Only pose exercises, only a still of reasonable size, only with the switch on.
+        assert api.post(url, json={**body, "exerciseId": "fist-open-close"}, headers=world.sh).status_code == 422
+        assert api.post(url, json={**body, "image": "A" * 500_000}, headers=world.sh).status_code == 413
+        assert api.post(f"{V}/station/posture-coach/warmup", headers=world.sh).json()["ok"] is True
+        api.put(f"{V}/settings/features/vlmPostureCoach", json={"enabled": False}, headers=world.h("therapist"))
+        assert "功能目前關閉" in api.post(url, json=body, headers=world.sh).json()["detail"]
+        assert api.get(f"{V}/station/me", headers=world.sh).json()["postureCoach"]["enabled"] is False
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()

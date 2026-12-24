@@ -28,6 +28,7 @@ export function StationApp({ runtime }: { runtime: StationRuntime }) {
   if (state.source.kind === 'replay') flags.push('重播模式：右邊的骨架是測試用的假人，不是即時辨識')
   if (state.voice === 'captionsOnly' && view.stage !== 'standby') flags.push('這台裝置沒有國語語音，目前只有字幕')
   else if (view.stage !== 'standby') flags.push('合成語音，尚未替換為真人錄音')
+  if (runtime.aiCoach && (view.stage === 'training' || view.stage === 'demo')) flags.push('AI 教練：本機視覺模型看畫面提醒姿勢，尚未驗證')
 
   const props: PageProps = { view, state, runtime }
   const onExit = (kind: 'stop' | 'rest' | 'pain' | 'help') => runtime.press(kind)
@@ -437,7 +438,15 @@ function Training({ view, state, runtime }: PageProps) {
         {live ? (
           <div className="st-live-stack">
             <LiveLine text={live.text} tone={live.tone} />
-            <Caption text={state.speech.caption ?? (trying ? '做兩下，不計次' : null)} inline />
+            {ex.coach ? (
+              // The AI coach is speaking: its sentence is shown as its own, so nobody takes it for the rules' verdict.
+              <div className="st-coach st-aux" aria-live="polite">
+                <span className="st-coach-tag">AI 教練</span>
+                <span>{ex.coach.text}</span>
+              </div>
+            ) : (
+              <Caption text={state.speech.caption ?? (trying ? '做兩下，不計次' : null)} inline />
+            )}
           </div>
         ) : view.followAlong && ex.phase === 'go' ? (
           <div className="st-live-stack">

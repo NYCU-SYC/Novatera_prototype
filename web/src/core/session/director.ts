@@ -101,6 +101,8 @@ export interface ExerciseView {
   guide: LiveGuide | null
   /** The exercise's three step lines, in order: move, pause, return. */
   steps: readonly [string, string, string]
+  /** A posture reminder being said now by the AI coach, shown with its source for as long as it is relevant. */
+  coach: { text: string; source: 'vlm' | 'rule' } | null
   /** Which side the plan asks for. */
   side: 'left' | 'right' | 'both'
   phase: 'watch' | 'try' | 'ready' | 'go'
@@ -222,6 +224,15 @@ const COOLDOWN: readonly FollowSegment[] = [
   { title: '深呼吸', line: '慢慢吸氣，再慢慢吐氣。', figure: 'breathe', ms: 35_000 },
 ]
 
+/**
+ * Pacing of the AI coach's posture reminders. Product-design assumptions:
+ * an elder should hear at most one of these every several seconds, and never
+ * on the heels of something else that was just said.
+ */
+const COACH_MIN_GAP_MS = 8000
+const COACH_QUIET_BEFORE_MS = 1200
+const COACH_SHOW_MS = 6000
+
 /** How long a raised hand has to be unreadable before the screen says why. Short blips are not worth a message. */
 const HAND_BLOCK_SHOW_MS = 800
 
@@ -256,6 +267,8 @@ export class SessionDirector {
   private prompt: Prompt | null = null
   private handProgress = 0
   private handBlock: { reason: QualityReason; hint: PositionHint | null; since: number } | null = null
+  private coachLine: { text: string; source: 'vlm' | 'rule'; until: number } | null = null
+  private coachAt = -Infinity
   private clarityStage: ClarityStage = 'clear'
   private clarityHint: PositionHint | null = null
   private lastSeenAt: number | null = null
@@ -454,6 +467,35 @@ export class SessionDirector {
     this.changed()
   }
 
+  /**
+   * A posture reminder from outside the fixed feedback rules: one sentence
+   * from the local vision model that has passed the wording check, or the
+   * exercise's fixed sentence used in its place.
+   *
+   * It is the director, not the model, that decides whether the person hears
+   * it. It is said only during a counted exercise, with the picture clear,
+   * when nothing else is being said or has just been said, not too soon
+   * after the last one, and never when the person is past the therapist's
+   * safe range (then only "that is enough" may be said, and the rules say
+   * it). Returns whether it was said.
+   */
+  coach(advice: { source: 'vlm' | 'rule'; issue: string; text: string }): boolean {
+    const t = this.deps.now()
+    const def = this.currentDef()
+    if (!def || this.stage !== 'training' || this.phase !== 'go' || this.overlay || this.followAlong) return false
+    if (this.clarityStage !== 'clear' && this.clarityStage !== 'grace') return false
+    if (this.live.guide?.fix === 'safeMax') return false
+    if (t - this.coachAt < COACH_MIN_GAP_MS) return false
+    const speech = this.deps.speech.state
+    if (speech.idleSince === null || t - speech.idleSince < COACH_QUIET_BEFORE_MS) return false
+    this.coachAt = t
+    this.coachLine = { text: advice.text, source: advice.source, until: t + COACH_SHOW_MS }
+    this.events.push({ type: 'coach', t, exerciseId: def.id, source: advice.source, issue: advice.issue, text: advice.text })
+    this.sayText(advice.text, 'feedback')
+    this.changed()
+    return true
+  }
+
   /** A recognised keyword from the experimental on-device listener. */
   voice(kind: 'rest' | 'pain' | 'help'): void {
     this.exit(kind, 'voice')
@@ -579,6 +621,7 @@ export class SessionDirector {
               cue: this.live.cue,
               guide: this.phase === 'go' || this.phase === 'try' ? this.live.guide : null,
               steps: def.speech.steps,
+              coach: this.coachLine && t < this.coachLine.until ? { text: this.coachLine.text, source: this.coachLine.source } : null,
               side: item.side,
               phase: this.phase,
               demoPlay: this.demoPlay,
@@ -641,6 +684,7 @@ export class SessionDirector {
     this.deps.speech.dropLingeringCaption()
     this.prompt = null
     this.question = null
+    this.coachLine = null
     this.handProgress = 0
     this.hand.reset()
     this.events.push({ type: 'stage', t, stage })

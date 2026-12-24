@@ -464,6 +464,28 @@ button.st-exit {
   height: calc(var(--u) * 9);
   flex: none;
 }
+/* A sentence from the AI coach, marked as such. */
+.st-coach {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  min-height: calc(var(--u) * 8.5);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 3) calc(var(--u) * 0.6) calc(var(--u) * 1);
+  border-radius: calc(var(--u) * 1.8);
+  background: var(--st-surface);
+  border: calc(var(--u) * 0.35) solid var(--st-good);
+  max-width: 100%;
+}
+.st-coach-tag {
+  flex: none;
+  padding: calc(var(--u) * 0.2) calc(var(--u) * 1.8);
+  border-radius: calc(var(--u) * 1.3);
+  background: var(--st-good);
+  color: #ffffff;
+  font-size: calc(var(--u) * 4.2);
+  font-weight: 700;
+  white-space: nowrap;
+}
 .st-live[data-tone='good'] {
   color: var(--st-good-strong);
 }

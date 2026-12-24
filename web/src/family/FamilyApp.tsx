@@ -33,7 +33,7 @@ export default function FamilyApp() {
   const [token, setToken] = useState(() => credentials.get('family'))
   return (
     <ToastHost>
-      <div className="min-h-dvh bg-paper">
+      <div className="min-h-dvh bg-paper" data-surface="family">
         <div className="mx-auto max-w-md px-5 pb-16 pt-6">{token ? <View onSignedOut={() => setToken(null)} /> : <Activate onDone={(t) => { credentials.set('family', t); setToken(t) }} />}</div>
       </div>
     </ToastHost>
@@ -68,7 +68,7 @@ function Activate({ onDone }: { onDone: (token: string) => void }) {
         </Field>
         <Button type="submit" tone="primary" size="lg" busy={busy} disabled={code.trim().length < 8}>開通</Button>
       </form>
-      <p className="mt-8 flex items-start gap-2 text-sm leading-relaxed text-ink-500"><VideoOff className="mt-0.5 size-4 shrink-0" aria-hidden />這裡不會出現任何影像。您看到的內容，都是家人本人同意分享的。</p>
+      <p className="mt-8 flex items-start gap-2 text-base leading-relaxed text-ink-500"><VideoOff className="mt-0.5 size-4 shrink-0" aria-hidden />這裡不會出現任何影像。您看到的內容，都是家人本人同意分享的。</p>
     </main>
   )
 }
@@ -102,21 +102,21 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
     <main>
       <header className="flex items-center justify-between">
         <Wordmark compact className="text-ink-800" />
-        <p className="text-sm text-ink-500">{d.orgName}</p>
+        <p className="text-base text-ink-500">{d.orgName}</p>
       </header>
       {d.demo ? <div className="mt-3"><Notice tone="adjust">示範資料：這不是真實個案的紀錄。</Notice></div> : null}
       <p className="mt-6 text-base text-ink-600">{d.elder}的復健</p>
-      {q.isError ? <p className="mt-1 text-sm text-fog-600">目前連不上，顯示的是 {hhmm(d.updatedAt)} 的內容。</p> : null}
+      {q.isError ? <p className="mt-1 text-base text-fog-600">目前連不上，顯示的是 {hhmm(d.updatedAt)} 的內容。</p> : null}
 
       {nothingShared ? <div className="mt-6"><Notice title="目前沒有可以顯示的內容">{d.elder}還沒有同意分享任何項目。如有疑問請聯絡機構。</Notice></div> : null}
 
       {/* 家-04: anything the institution confirmed for the family comes before everything else */}
       {unread.map((e) => (
         <section key={e.id} aria-label="來自機構的通知" className="mt-6 rounded-lg border-l-[6px] border-persimmon-500 bg-persimmon-50 p-5">
-          <p className="text-sm font-[650] text-persimmon-700">來自{d.orgName}的通知{e.at ? `｜${dayLabel(e.at)}` : ''}</p>
+          <p className="text-base font-[650] text-persimmon-700">來自{d.orgName}的通知{e.at ? `｜${dayLabel(e.at)}` : ''}</p>
           <dl className="mt-3 grid gap-3">
             {([['發生了什麼', e.body.what], ['我們做了什麼', e.body.did], ['您可以做什麼', e.body.you]] as const).map(([k, v]) => (
-              <div key={k}><dt className="text-sm font-[650] text-ink-600">{k}</dt><dd className="mt-0.5 text-lg leading-snug text-ink-900">{v}</dd></div>
+              <div key={k}><dt className="text-base font-[650] text-ink-600">{k}</dt><dd className="mt-0.5 text-lg leading-snug text-ink-900">{v}</dd></div>
             ))}
           </dl>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -135,9 +135,9 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
             <>
               <p className="mt-2 text-base text-ink-600">{hhmm(t.finishedAt)} 結束{t.endedEarly ? '，今天提早休息' : ''}</p>
               <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-ink-100 py-4 text-center">
-                <div><dt className="text-sm text-ink-500">運動時間</dt><dd className="tabular mt-1 text-2xl font-[700] text-ink-900">{t.minutes}<span className="ml-0.5 text-base font-[500]">分鐘</span></dd></div>
-                <div><dt className="text-sm text-ink-500">動作</dt><dd className="tabular mt-1 text-2xl font-[700] text-ink-900">{t.exercises}<span className="ml-0.5 text-base font-[500]">個</span></dd></div>
-                <div><dt className="text-sm text-ink-500">他自己說</dt><dd className="mt-1 text-2xl font-[700] text-ink-900">{t.feeling ?? '沒有回答'}</dd></div>
+                <div><dt className="text-base text-ink-500">運動時間</dt><dd className="tabular mt-1 text-2xl font-[700] text-ink-900">{t.minutes}<span className="ml-0.5 text-base font-[500]">分鐘</span></dd></div>
+                <div><dt className="text-base text-ink-500">動作</dt><dd className="tabular mt-1 text-2xl font-[700] text-ink-900">{t.exercises}<span className="ml-0.5 text-base font-[500]">個</span></dd></div>
+                <div><dt className="text-base text-ink-500">他自己說</dt><dd className="mt-1 text-2xl font-[700] text-ink-900">{t.feeling ?? '沒有回答'}</dd></div>
               </dl>
             </>
           ) : t.state === 'absent' ? (
@@ -155,7 +155,7 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
           <div className="mt-3 grid grid-cols-7 gap-1.5">
             {week.days.map((x, i) => (
               <button key={x.date} type="button" disabled={x.future} onClick={() => setPicked(x.date === picked ? null : x.date)} aria-pressed={x.date === picked} aria-label={`週${WEEKDAYS[i]}${x.stamped ? '，有做' : x.future ? '' : '，沒有做'}`}
-                className={clsx('grid aspect-square place-items-center rounded-full border-2 text-sm font-[650]', x.stamped ? 'border-leaf-600 bg-leaf-600 text-white' : 'border-ink-200 text-ink-400', x.date === picked && 'outline outline-[3px] outline-offset-2 outline-leaf-500', x.future && 'opacity-45')}>
+                className={clsx('grid aspect-square place-items-center rounded-full border-2 text-base font-[650]', x.stamped ? 'border-leaf-600 bg-leaf-600 text-white' : 'border-ink-200 text-ink-400', x.date === picked && 'outline outline-[3px] outline-offset-2 outline-leaf-500', x.future && 'opacity-45')}>
                 {x.stamped ? <Check className="size-5" aria-hidden /> : WEEKDAYS[i]}
               </button>
             ))}
@@ -165,8 +165,8 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
             <p className="mt-2 rounded-md bg-mist px-4 py-3 text-base text-ink-800">
               {dayLabel(day.date)}：{day.stamped ? `${day.minutes} 分鐘，${day.exercises} 個動作${day.feeling ? `，感受：${day.feeling}` : ''}` : day.absence ? `沒有來。機構備註：${day.absence}` : '沒有訓練紀錄'}
             </p>
-          ) : <p className="mt-2 text-sm text-ink-500">點任何一天，看當天摘要。</p>}
-          {week.count === 0 && !week.days.some((x) => x.absence) ? <p className="mt-2 text-sm text-ink-600">這星期還沒有訓練。想了解原因，請聯絡機構。</p> : null}
+          ) : <p className="mt-2 text-base text-ink-500">點任何一天，看當天摘要。</p>}
+          {week.count === 0 && !week.days.some((x) => x.absence) ? <p className="mt-2 text-base text-ink-600">這星期還沒有訓練。想了解原因，請聯絡機構。</p> : null}
         </section>
       ) : null}
 
@@ -180,10 +180,10 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
               <div className="mt-3 text-ink-700"><LandmarkCompare compact levels={cmp.levels} then={cmp.then} now={cmp.now} thenLabel={cmp.thenLabel ?? '之前'} /></div>
               {comparable.length > 1 ? (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {comparable.map((c, i) => (<button key={c.exerciseId} type="button" onClick={() => setExercise(i)} aria-pressed={i === exercise} className={clsx('min-h-11 rounded-full border px-4 text-sm font-[650]', i === exercise ? 'border-ink-800 bg-ink-800 text-white' : 'border-ink-200 text-ink-700')}>{c.name}</button>))}
+                  {comparable.map((c, i) => (<button key={c.exerciseId} type="button" onClick={() => setExercise(i)} aria-pressed={i === exercise} className={clsx('min-h-11 rounded-full border px-4 text-base font-[650]', i === exercise ? 'border-ink-800 bg-ink-800 text-white' : 'border-ink-200 text-ink-700')}>{c.name}</button>))}
                 </div>
-              ) : <p className="mt-1 text-sm text-ink-500">{cmp.name}</p>}
-              <p className="mt-3 text-sm leading-relaxed text-ink-500">身體狀況每天不同，請看整體的方向。圓點是手到達的位置，這是訓練紀錄的整理，不是醫療量測。</p>
+              ) : <p className="mt-1 text-base text-ink-500">{cmp.name}</p>}
+              <p className="mt-3 text-base leading-relaxed text-ink-500">身體狀況每天不同，請看整體的方向。圓點是手到達的位置，這是訓練紀錄的整理，不是醫療量測。</p>
             </>
           ) : <p className="mt-2 text-base text-ink-600">再過幾次就能比較了。</p>}
         </section>
@@ -193,11 +193,11 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
       {d.advice ? (
         <section aria-labelledby="fam-advice" className="mt-10">
           <h2 id="fam-advice" className="text-xl text-ink-900">在家可以做的事</h2>
-          <p className="mt-1 text-sm text-ink-500">{d.advice.author ?? '治療師'}{d.advice.updatedAt ? `｜${dayLabel(d.advice.updatedAt)}更新` : ''}</p>
+          <p className="mt-1 text-base text-ink-500">{d.advice.author ?? '治療師'}{d.advice.updatedAt ? `｜${dayLabel(d.advice.updatedAt)}更新` : ''}</p>
           <ol className="mt-3 grid gap-3">
             {d.advice.items.map((it, i) => (<li key={i} className="flex gap-3 text-lg leading-snug text-ink-900"><span className="tabular grid size-8 shrink-0 place-items-center rounded-full bg-leaf-100 text-base font-[700] text-leaf-800">{i + 1}</span>{it}</li>))}
           </ol>
-          {d.advice.read ? <p className="mt-4 flex items-center gap-1.5 text-sm text-leaf-700"><Check className="size-4" aria-hidden />您已經看過了</p> : <Button size="lg" className="mt-4" onClick={() => read.mutate(d.advice!.id)} busy={read.isPending}>我看過了</Button>}
+          {d.advice.read ? <p className="mt-4 flex items-center gap-1.5 text-base text-leaf-700"><Check className="size-4" aria-hidden />您已經看過了</p> : <Button size="lg" className="mt-4" onClick={() => read.mutate(d.advice!.id)} busy={read.isPending}>我看過了</Button>}
         </section>
       ) : null}
 
@@ -205,14 +205,14 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
         <section aria-labelledby="fam-past" className="mt-10">
           <h2 id="fam-past" className="text-xl text-ink-900">之前的通知</h2>
           <ul className="mt-2 divide-y divide-ink-100 border-y border-ink-100">
-            {(d.events ?? []).filter((e) => e.read).map((e) => (<li key={e.id} className="py-3 text-base text-ink-800"><span className="mr-2 text-sm text-ink-500">{e.at ? dayLabel(e.at) : ''}</span>{e.body.what}</li>))}
+            {(d.events ?? []).filter((e) => e.read).map((e) => (<li key={e.id} className="py-3 text-base text-ink-800"><span className="mr-2 text-base text-ink-500">{e.at ? dayLabel(e.at) : ''}</span>{e.body.what}</li>))}
           </ul>
         </section>
       ) : null}
 
-      <footer className="mt-12 border-t border-ink-100 pt-5 text-sm leading-relaxed text-ink-500">
+      <footer className="mt-12 border-t border-ink-100 pt-5 text-base leading-relaxed text-ink-500">
         <p className="flex items-start gap-2"><VideoOff className="mt-0.5 size-4 shrink-0" aria-hidden />{d.privacy}這一頁只顯示{d.elder}同意分享的內容。</p>
-        {d.orgPhone ? <p className="mt-3">有問題請聯絡機構：<a className="font-[650] text-leaf-700 underline" href={`tel:${d.orgPhone}`}>{d.orgPhone}</a></p> : <p className="mt-3">有問題請聯絡機構。</p>}
+        {d.orgPhone ? <p className="mt-3">有問題請聯絡機構：<a className="inline-flex min-h-11 items-center px-1 font-[650] text-leaf-700 underline" href={`tel:${d.orgPhone}`}>{d.orgPhone}</a></p> : <p className="mt-3">有問題請聯絡機構。</p>}
         <button type="button" className="mt-4 min-h-11 text-ink-500 underline" onClick={() => { void api.post('/family/signout', {}, 'family').catch(() => undefined); credentials.set('family', null); onSignedOut() }}>在這支手機上登出</button>
       </footer>
     </main>

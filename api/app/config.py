@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Where the built web app lives; when present the API serves it, so one origin serves everything.
     web_dist: str = "../web/dist"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # In development the API brings the database schema up to date when it starts, so that pulling new
+    # code is enough. Never in production: there a schema change is a step someone decides to run.
+    auto_migrate: bool = True
 
     # Text generation (report drafts, session summaries, the coach). Any OpenAI-compatible
     # endpoint or the Anthropic API. Left empty, every such feature falls back to templates.

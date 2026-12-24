@@ -55,16 +55,40 @@ def _bearer(authorization: str | None) -> str:
     return authorization[7:].strip()
 
 
-def current_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> UserCtx:
+def token_still_good(user: User, payload: dict) -> bool:
+    """A sign-in from before the password last changed no longer counts."""
+    if user.password_changed_at is None:
+        return True
+    issued = payload.get("iat")
+    return isinstance(issued, (int, float)) and issued >= int(user.password_changed_at.timestamp())
+
+
+def signed_in_user(authorization: str | None = Header(default=None), db: Session = Depends(get_db)) -> UserCtx:
+    """Whoever holds a valid sign-in, including someone who still has to choose their own password.
+
+    Only the account's own endpoints use this directly (who am I, change my password).
+    """
     payload = read_access_token(_bearer(authorization))
     if not payload:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "登入已過期，請重新登入")
-    user = db.get(User, uuid.UUID(payload["sub"]))
+    try:
+        user = db.get(User, uuid.UUID(str(payload.get("sub"))))
+    except ValueError:
+        user = None
     if not user or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "帳號無法使用")
+    if not token_still_good(user, payload):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "密碼已經變更，請重新登入")
     org = db.get(Org, user.org_id)
     assert org is not None
     return UserCtx(user=user, org=org)
+
+
+def current_user(ctx: UserCtx = Depends(signed_in_user)) -> UserCtx:
+    """A signed-in member of staff who may use the system: everything except the account's own endpoints."""
+    if ctx.user.must_change_password:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "請先設定自己的密碼")
+    return ctx
 
 
 def require(*roles: str):
@@ -79,6 +103,7 @@ def require(*roles: str):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "您的帳號沒有這項權限")
         return ctx
 
+    dep.roles = frozenset(roles)  # type: ignore[attr-defined]  # read by the permission tests
     return dep
 
 

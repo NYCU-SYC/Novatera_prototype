@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Field, Notice, TextInput } from '@/design/kit'
 import { ApiError } from '@/data/api'
 import { Wordmark } from './Wordmark'
-import { homeFor, useSession } from './session'
+import { homeFor, PASSWORD_PAGE, useSession } from './session'
 
 export default function Login() {
   const { status, me, signIn } = useSession()
@@ -15,7 +15,7 @@ export default function Login() {
   const [error, setError] = useState<ApiError | null>(null)
   const next = params.get('next')
 
-  if (status === 'signedIn' && me) return <Navigate to={next && next.startsWith('/') ? next : homeFor(me.role)} replace />
+  if (status === 'signedIn' && me) return <Navigate to={me.mustChangePassword ? PASSWORD_PAGE : next && next.startsWith('/') ? next : homeFor(me.role)} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -23,7 +23,7 @@ export default function Login() {
     setError(null)
     try {
       const user = await signIn(email.trim(), password)
-      navigate(next && next.startsWith('/') ? next : homeFor(user.role), { replace: true })
+      navigate(user.mustChangePassword ? PASSWORD_PAGE : next && next.startsWith('/') ? next : homeFor(user.role), { replace: true })
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError('server', '登入沒有成功，請再試一次。', 0))
     } finally {
@@ -53,7 +53,7 @@ export default function Login() {
             登入
           </Button>
         </form>
-        <p className="mt-6 text-xs leading-relaxed text-ink-500">忘記密碼請聯絡機構主管重設。連續輸入錯誤 5 次會暫停 1 分鐘。</p>
+        <p className="mt-6 text-xs leading-relaxed text-ink-500">忘記密碼時，請機構主管在「機構設定」裡重設，您會拿到一組一次性的密碼。連續輸入錯誤 5 次會暫停 1 分鐘。</p>
       </div>
     </main>
   )

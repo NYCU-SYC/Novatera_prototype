@@ -138,7 +138,7 @@ function ReportView({ id }: { id: string }) {
                   ))}
                   <div className="col-span-2 grid grid-cols-subgrid px-1.5 py-1"><dt className="text-ink-500">安全事件</dt><dd className="text-ink-900">{d.safetyEvents.filter((e) => e.type === 'safety' || e.kind === 'pain' || e.kind === 'help').map((e) => ({ pain: '說會痛', help: '求助', fallSuspected: '疑似倒地', absent: '離開畫面', returned: '回到畫面' }[e.kind] ?? e.kind)).join('、') || '無'}</dd></div>
                 </dl>
-                <div className="mt-4 overflow-x-auto">
+                <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="各動作的數據">
                   <table className="w-full min-w-[30rem] border-collapse text-left text-sm">
                     <thead><tr className="border-b border-ink-200 text-ink-500">{['動作', '次數', '達標', '峰值中位數', '較基線', '代償', '可信度'].map((h) => (<th key={h} scope="col" className="py-1.5 pr-3 font-[650]">{h}</th>))}</tr></thead>
                     <tbody>

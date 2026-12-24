@@ -42,13 +42,13 @@ function TrendChart({ chart }: { chart: Chart }) {
       {[min + pad * 0.5, (min + max) / 2, max - pad * 0.5].map((v) => (
         <g key={v}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--color-ink-100)" />
-          <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="var(--color-ink-500)" className="tabular">{fmt(v)}</text>
+          <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="13" fill="var(--color-ink-500)" className="tabular">{fmt(v)}</text>
         </g>
       ))}
       {chart.baseline !== null ? (
         <g>
           <line x1={L} x2={W - R} y1={y(chart.baseline)} y2={y(chart.baseline)} stroke="var(--color-ink-500)" strokeDasharray="5 5" strokeWidth="1.5" />
-          <text x={W - R} y={y(chart.baseline) - 5} textAnchor="end" fontSize="11" fill="var(--color-ink-600)">個人基線 {fmt(chart.baseline)}</text>
+          <text x={W - R} y={y(chart.baseline) - 5} textAnchor="end" fontSize="13" fill="var(--color-ink-600)">個人基線 {fmt(chart.baseline)}</text>
         </g>
       ) : null}
       {/* Points from different plan or rule versions are not joined: they are not the same measurement. */}
@@ -60,8 +60,8 @@ function TrendChart({ chart }: { chart: Chart }) {
           <title>{`${monthDay(p.at)}：${fmt(p.value)}${p.trusted ? '' : '（追蹤品質低，僅供參考）'}｜方案第 ${p.planVersion} 版`}</title>
         </circle>
       ))}
-      <text x={L} y={H - 8} fontSize="11" fill="var(--color-ink-500)">{monthDay(chart.points[0]?.at)}</text>
-      <text x={W - R} y={H - 8} textAnchor="end" fontSize="11" fill="var(--color-ink-500)">{monthDay(chart.points[chart.points.length - 1]?.at)}</text>
+      <text x={L} y={H - 8} fontSize="13" fill="var(--color-ink-500)">{monthDay(chart.points[0]?.at)}</text>
+      <text x={W - R} y={H - 8} textAnchor="end" fontSize="13" fill="var(--color-ink-500)">{monthDay(chart.points[chart.points.length - 1]?.at)}</text>
     </svg>
   )
 }

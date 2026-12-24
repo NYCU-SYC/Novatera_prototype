@@ -268,12 +268,12 @@ export default function PlanBuilder() {
                       <dt className="text-ink-700">站立許可</dt>
                       <dd className="font-[650] text-ink-900">{c.standingPermit ? '已許可' : '未許可，僅坐姿'}</dd>
                     </div>
-                    <div className="py-3">
-                      <div className="grid gap-2">
-                        <dt className="text-ink-700">系統可自行增減的次數</dt>
-                        <dd><Segmented label="系統可自行增減的次數" value={String(draft.autoAdjustReps)} options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: n === 0 ? '不調整' : `±${n}` }))} onChange={(v) => change({ ...draft, autoAdjustReps: Number(v) })} /></dd>
-                      </div>
-                      <p className="mt-2 text-xs leading-relaxed text-ink-500">規則固定：同一版方案連續 3 次達標加 1 下；連續 2 次吃力或提早停止減 1 下。到達上下限時不再調整，改為列入您的待辦。這組門檻是產品假設，尚待職能治療師簽核。</p>
+                    <div className="grid gap-2 py-3">
+                      <dt className="text-ink-700">系統可自行增減的次數</dt>
+                      <dd>
+                        <Segmented label="系統可自行增減的次數" value={String(draft.autoAdjustReps)} options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: n === 0 ? '不調整' : `±${n}` }))} onChange={(v) => change({ ...draft, autoAdjustReps: Number(v) })} />
+                        <p className="mt-2 text-xs leading-relaxed text-ink-500">規則固定：同一版方案連續 3 次達標加 1 下；連續 2 次吃力或提早停止減 1 下。到達上下限時不再調整，改為列入您的待辦。這組門檻是產品假設，尚待職能治療師簽核。</p>
+                      </dd>
                     </div>
                   </dl>
                 </section>

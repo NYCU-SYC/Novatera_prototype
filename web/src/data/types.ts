@@ -6,6 +6,8 @@ export interface Me {
   name: string
   email: string
   role: Role
+  /** True while the password is one that someone else chose: only choosing one's own is possible. */
+  mustChangePassword: boolean
   org: { id: string; name: string; demoMode: boolean }
 }
 

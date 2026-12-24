@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -65,6 +66,11 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(200))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(Ts, default=now)
+    # When the password last changed. A sign-in from before that moment stops working.
+    password_changed_at: Mapped[datetime | None] = mapped_column(Ts, nullable=True)
+    # Set when someone else chose the password (a new account, a reset): the person must choose their own
+    # before the account can do anything else.
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
 
 class Station(Base):

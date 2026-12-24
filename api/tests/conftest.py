@@ -9,6 +9,8 @@ from app.config import Settings  # noqa: E402
 # The test database sits next to the development one: same server and account, database name novatera_test.
 os.environ["NOVATERA_DATABASE_URL"] = os.environ.get("NOVATERA_TEST_DATABASE_URL") or Settings().database_url.rsplit("/", 1)[0] + "/novatera_test"
 os.environ["NOVATERA_LLM_PROVIDER"] = ""
+# The test database is built from the models directly, not by migrations.
+os.environ["NOVATERA_AUTO_MIGRATE"] = "0"
 os.environ["NOVATERA_VLM_BASE_URL"] = ""
 
 import pytest  # noqa: E402

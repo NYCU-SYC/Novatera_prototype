@@ -1,8 +1,8 @@
 import { clsx } from 'clsx'
-import { BellRing, BookOpen, ClipboardList, FileCheck2, LogOut, Settings, Users } from 'lucide-react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BellRing, BookOpen, ClipboardList, FileCheck2, KeyRound, LogOut, Settings, Users } from 'lucide-react'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Wordmark } from '@/app/Wordmark'
-import { useSession } from '@/app/session'
+import { PASSWORD_PAGE, useSession } from '@/app/session'
 import { DemoStrip, Spinner, StatePanel, ToastHost } from '@/design/kit'
 import Clients from './Clients'
 import Dashboard from './Dashboard'
@@ -27,6 +27,7 @@ export default function ConsoleApp() {
   const location = useLocation()
   if (status === 'unknown') return <Spinner />
   if (status !== 'signedIn' || !me) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
+  if (me.mustChangePassword) return <Navigate to={PASSWORD_PAGE} replace />
   if (me.role === 'staff')
     return <StatePanel kind="forbidden" title="這裡是治療師與機構主管的後台" detail="現場人員請使用人員 App。" action={<a className="font-[650] text-leaf-700 underline" href="/staff">前往人員 App</a>} />
 
@@ -51,7 +52,11 @@ export default function ConsoleApp() {
             <div className="mt-auto border-t border-ink-100 pt-3">
               <p className="px-2 text-sm font-[650] text-ink-900">{me.name}</p>
               <p className="px-2 text-xs text-ink-500">{me.role === 'therapist' ? '治療師' : '機構主管'}</p>
-              <button type="button" onClick={signOut} className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-[600] text-ink-600 hover:bg-ink-50">
+              <Link to={PASSWORD_PAGE} className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-[600] text-ink-600 hover:bg-ink-50">
+                <KeyRound className="size-[1.15rem]" aria-hidden />
+                變更密碼
+              </Link>
+              <button type="button" onClick={signOut} className="flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-[600] text-ink-600 hover:bg-ink-50">
                 <LogOut className="size-[1.15rem]" aria-hidden />
                 登出
               </button>

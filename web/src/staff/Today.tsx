@@ -146,10 +146,10 @@ export default function Today() {
                     >
                       <Avatar name={c.addressAs} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-lg font-[650] text-ink-900">{c.addressAs}</span>
-                        <span className="block truncate text-sm text-ink-500">
-                          {c.name}
-                          {c.seat ? `｜${c.seat}` : ''}
+                        <span className="block break-words text-lg font-[650] text-ink-900">{c.addressAs}</span>
+                        <span className="flex flex-wrap gap-x-3 break-words text-sm text-ink-500">
+                          <span>{c.name}</span>
+                          {c.seat ? <span>{c.seat}</span> : null}
                         </span>
                       </span>
                       {c.blocked ? (
@@ -180,7 +180,7 @@ export default function Today() {
                   <div className="flex items-center gap-3">
                     <Avatar name={row.addressAs} size={56} />
                     <div className="min-w-0 flex-1">
-                      <h2 className="truncate text-xl text-ink-900">{row.addressAs}</h2>
+                      <h2 className="break-words text-xl text-ink-900">{row.addressAs}</h2>
                       <p className="text-sm text-ink-500">{row.name}</p>
                     </div>
                     <Link to={`/staff/person/${row.id}`} className="grid size-11 place-items-center rounded-md text-ink-600 hover:bg-ink-100" aria-label={`${row.addressAs}的設定`}>

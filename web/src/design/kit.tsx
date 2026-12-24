@@ -115,12 +115,12 @@ export function Switch({ checked, onChange, label, disabled, describedBy }: { ch
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={clsx(
-        'relative inline-flex h-8 w-[4.5rem] shrink-0 items-center rounded-full border px-1 text-xs font-[650] transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+        'relative inline-flex h-11 w-[5.75rem] shrink-0 items-center rounded-full border px-1.5 text-sm font-[650] transition-colors disabled:cursor-not-allowed disabled:opacity-55',
         checked ? 'justify-start border-leaf-700 bg-leaf-700 text-white' : 'justify-end border-ink-300 bg-ink-100 text-ink-600',
       )}
     >
       <span className={clsx('px-1.5', checked ? 'order-1' : 'order-2')}>{checked ? '開' : '關'}</span>
-      <span className={clsx('size-6 rounded-full bg-white shadow-raise', checked ? 'order-2 ml-auto' : 'order-1 mr-auto')} aria-hidden />
+      <span className={clsx('size-8 rounded-full bg-white shadow-raise', checked ? 'order-2 ml-auto' : 'order-1 mr-auto')} aria-hidden />
     </button>
   )
 }
@@ -293,7 +293,7 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
             <h2 id={titleId} className="text-xl">
               {title}
             </h2>
-            <button type="button" onClick={onClose} aria-label="關閉" className="-mr-2 grid size-10 place-items-center rounded-md text-ink-600 hover:bg-ink-100">
+            <button type="button" onClick={onClose} aria-label="關閉" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-md text-ink-600 hover:bg-ink-100">
               <X className="size-5" aria-hidden />
             </button>
           </header>

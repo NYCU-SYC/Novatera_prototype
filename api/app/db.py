@@ -47,3 +47,28 @@ def get_db() -> Iterator[Session]:
         raise
     finally:
         db.close()
+
+
+def migrate_to_head() -> str | None:
+    """Brings the schema up to the newest migration. Returns the revision it moved from, or None if nothing was pending.
+
+    Only additive migrations are written for this project; this is called at start-up in development
+    only (see main.lifespan). A database that Alembic has never stamped is left alone.
+    """
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(Path(__file__).parent.parent / "alembic.ini"))
+    cfg.attributes["configure_logger"] = False
+    head = ScriptDirectory.from_config(cfg).get_current_head()
+    with engine().connect() as conn:
+        current = MigrationContext.configure(conn).get_current_revision()
+    if current is None or current == head:
+        return None
+    command.upgrade(cfg, "head")
+    return current
+

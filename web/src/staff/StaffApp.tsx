@@ -1,9 +1,9 @@
 import { clsx } from 'clsx'
-import { CloudOff, ListChecks, LogOut, MonitorPlay } from 'lucide-react'
+import { CloudOff, KeyRound, ListChecks, LogOut, MonitorPlay } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Wordmark } from '@/app/Wordmark'
-import { useSession } from '@/app/session'
+import { PASSWORD_PAGE, useSession } from '@/app/session'
 import { DemoStrip, Spinner, ToastHost } from '@/design/kit'
 import { chime, setRinging, unlockAlarm } from './alarm'
 import { attachStaffLive, useStaffLive } from './live'
@@ -51,18 +51,19 @@ export default function StaffApp() {
 
   if (status === 'unknown') return <Spinner />
   if (!signedIn || !me) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
+  if (me.mustChangePassword) return <Navigate to={PASSWORD_PAGE} replace />
 
   const tab = ({ isActive }: { isActive: boolean }) =>
-    clsx('relative flex min-h-14 items-center gap-2 px-5 text-base font-[650]', isActive ? 'text-ink-900 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-leaf-600' : 'text-ink-500 hover:text-ink-800')
+    clsx('relative flex min-h-14 items-center gap-2 whitespace-nowrap px-3 text-base font-[650] sm:px-5', isActive ? 'text-ink-900 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-full after:bg-leaf-600' : 'text-ink-500 hover:text-ink-800')
 
   return (
     <ToastHost>
       <div className="flex min-h-dvh flex-col bg-mist" onPointerDown={unlockAlarm}>
         {me.org.demoMode ? <DemoStrip /> : null}
-        <header className="flex items-center gap-2 border-b border-ink-100 bg-white pl-4 pr-2">
+        <header className="flex flex-wrap items-center gap-x-2 border-b border-ink-100 bg-white pl-4 pr-2">
           <Wordmark compact className="text-ink-800" />
           <span className="ml-1 hidden truncate text-sm text-ink-600 sm:block">{me.org.name}</span>
-          <nav className="ml-4 flex" aria-label="人員 App">
+          <nav className="order-last -ml-2 flex w-full border-t border-ink-100 sm:order-none sm:ml-4 sm:w-auto sm:border-t-0" aria-label="人員 App">
             <NavLink to="/staff" end className={tab}>
               <ListChecks className="size-5" aria-hidden />
               今日名單
@@ -78,8 +79,11 @@ export default function StaffApp() {
               ) : null}
             </NavLink>
           </nav>
-          <span className="ml-auto hidden text-sm text-ink-600 sm:block">{me.name}</span>
-          <button type="button" onClick={signOut} className="grid size-11 place-items-center rounded-md text-ink-600 hover:bg-ink-100" aria-label="登出">
+          <span className="ml-auto truncate text-sm text-ink-600">{me.name}</span>
+          <Link to={PASSWORD_PAGE} className="grid size-11 shrink-0 place-items-center rounded-md text-ink-600 hover:bg-ink-100" aria-label="變更密碼" title="變更密碼">
+            <KeyRound className="size-5" aria-hidden />
+          </Link>
+          <button type="button" onClick={signOut} className="grid size-11 shrink-0 place-items-center rounded-md text-ink-600 hover:bg-ink-100" aria-label="登出">
             <LogOut className="size-5" aria-hidden />
           </button>
         </header>

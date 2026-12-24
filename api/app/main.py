@@ -16,7 +16,8 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
 
 from .config import get_settings
-from .db import session_factory
+from .db import migrate_to_head, session_factory
+from .deps import token_still_good
 from .hub import hub
 from .models import Client, Org, Station, User
 from .routers import ai, auth, clients, console, family, staff, station
@@ -69,6 +70,14 @@ async def _housekeeping() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = get_settings()
+    if settings.auto_migrate and not settings.is_production:
+        try:
+            moved_from = await asyncio.to_thread(migrate_to_head)
+            if moved_from:
+                log.warning("database schema brought up to date (was at %s)", moved_from)
+        except Exception:
+            log.exception("could not bring the database schema up to date; run: alembic upgrade head")
     hub.bind_loop()
     task = asyncio.create_task(_housekeeping())
     yield
@@ -156,7 +165,9 @@ def create_app() -> FastAPI:
                     return None
                 with session_factory()() as db:
                     u = db.get(User, uuid.UUID(payload["sub"]))
-                    return u.org_id if u and u.active else None
+                    # The same conditions as every request: active, signed in since the last password change,
+                    # and not still waiting to choose a password.
+                    return u.org_id if u and u.active and token_still_good(u, payload) and not u.must_change_password else None
 
             org_id = await asyncio.to_thread(check)
             if not org_id:

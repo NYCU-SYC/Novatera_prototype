@@ -6,7 +6,8 @@
 // The station pages run on the labelled replay figure with a controlled clock, so no server is needed for
 // them; the staff, console and family pages need the API and the demonstration data.
 //
-//   node e2e/a11y.mjs <outFile.json> <password>      (STATION_ONLY=1 skips the pages that need the server)
+//   node e2e/a11y.mjs <outFile.json> <password>      (STATION_ONLY=1 skips the pages that need the server;
+//                                                     SKIP_STATION=1 runs only those)
 import { createRequire } from 'node:module'
 import { writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
@@ -22,7 +23,8 @@ const measure = () => {
   const shown = (el) => {
     const r = el.getBoundingClientRect()
     const s = getComputedStyle(el)
-    if (r.width < 1 || r.height < 1 || s.visibility === 'hidden' || s.display === 'none') return false
+    // 1×1 px is the screen-reader-only pattern: there for a listener, not drawn.
+    if (r.width <= 1 || r.height <= 1 || s.visibility === 'hidden' || s.display === 'none') return false
     for (let e = el; e; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 0.05) return false
     return true
   }
@@ -37,7 +39,9 @@ const measure = () => {
     range.selectNodeContents(n)
     const r = range.getBoundingClientRect()
     if (r.width < 1) continue
-    texts.push({ px: parseFloat(getComputedStyle(el).fontSize), text: t.slice(0, 24), staff: el.closest('[data-audience="staff"]') !== null, outside: r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1 })
+    // Text inside a scaled drawing is as large as it is drawn, not as large as its style says.
+    const drawn = el.ownerSVGElement ? Math.abs(el.getScreenCTM()?.a ?? 1) : 1
+    texts.push({ px: Math.round(parseFloat(getComputedStyle(el).fontSize) * drawn * 10) / 10, text: t.slice(0, 24), staff: el.closest('[data-audience="staff"]') !== null, outside: r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1 })
   }
   texts.sort((a, b) => a.px - b.px)
   const controls = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=radio], [role=switch], summary')]
@@ -115,6 +119,7 @@ async function stationRun(query, label, stops) {
   }
   await page.close()
 }
+if (!process.env.SKIP_STATION) {
 console.log('· station')
 await stationRun('', '', [
   ['報到', (v) => v.stage === 'checkin', 1500],
@@ -166,6 +171,7 @@ await stationRun('answers=0', '沒有舉手：', [
   await page.clock.runFor(1200)
   await check(page, 'station', '按了大按鈕：' + ((await view()).overlay?.kind ?? '沒有反應'), STATION)
   await page.close()
+}
 }
 
 if (!process.env.STATION_ONLY) {
@@ -287,7 +293,7 @@ if (!process.env.STATION_ONLY) {
     await page.goto(`${base}/family`)
     await page.getByLabel('開通碼').waitFor()
     await check(page, 'family', '開通', FAMILY)
-    await page.getByLabel('開通碼').fill('000000')
+    await page.getByLabel('開通碼').fill('ZZZZZZZZ')
     await page.getByRole('button', { name: '開通' }).click()
     await page.waitForTimeout(900)
     await check(page, 'family', '開通（碼不對）', FAMILY)

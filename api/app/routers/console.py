@@ -18,7 +18,7 @@ from ..deps import UserCtx, audit_user, current_user, get_client, require
 from ..models import (Alert, AuditLog, Client, ExerciseSetting, FeatureFlag, Org, ParamOverride, ParamSignoff, Report, SessionExercise,
                       TherapistTodo, TrainingSession, User)
 from ..schemas import Camel
-from ..security import hash_password
+from ..security import hash_password, new_temporary_password, password_problem
 from ..services import llm
 from ..services import orgs as org_service
 from ..services.reports import COMP_NAMES, check_narrative, template_narrative
@@ -643,7 +643,8 @@ class UserIn(Camel):
 @router.get("/users")
 def users(ctx: UserCtx = Depends(require("admin")), db: Session = Depends(get_db)) -> dict:
     rows = db.scalars(select(User).where(User.org_id == ctx.org.id).order_by(User.created_at)).all()
-    return {"users": [{"id": str(u.id), "email": u.email, "name": u.display_name, "role": u.role, "active": u.active} for u in rows]}
+    return {"users": [{"id": str(u.id), "email": u.email, "name": u.display_name, "role": u.role, "active": u.active,
+                       "mustChangePassword": u.must_change_password} for u in rows]}
 
 
 @router.post("/users", status_code=201)
@@ -653,11 +654,14 @@ def create_user(body: UserIn, ctx: UserCtx = Depends(require("admin")), db: Sess
         raise HTTPException(422, "角色不正確")
     if "@" not in email or not body.display_name.strip():
         raise HTTPException(422, "請填寫姓名與電子郵件")
-    if len(body.password) < 10:
-        raise HTTPException(422, "密碼至少 10 個字元")
+    problem = password_problem(body.password, email=email, name=body.display_name.strip())
+    if problem:
+        raise HTTPException(422, problem)
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, "這個電子郵件已經有帳號")
-    u = User(org_id=ctx.org.id, email=email, display_name=body.display_name.strip()[:80], role=body.role, password_hash=hash_password(body.password))
+    # The manager chose this password, so it is a first password only: the person sets their own at first sign-in.
+    u = User(org_id=ctx.org.id, email=email, display_name=body.display_name.strip()[:80], role=body.role, password_hash=hash_password(body.password),
+             must_change_password=True)
     db.add(u)
     db.flush()
     audit_user(db, ctx, "user.create", "user", u.id, {"role": body.role})
@@ -684,6 +688,25 @@ def patch_user(user_id: uuid.UUID, body: UserPatch, ctx: UserCtx = Depends(requi
         u.role = body.role
     audit_user(db, ctx, "user.update", "user", u.id, body.model_dump(exclude_none=True))
     return {"ok": True}
+
+
+@router.post("/users/{user_id}/reset-password")
+def reset_password(user_id: uuid.UUID, ctx: UserCtx = Depends(require("admin")), db: Session = Depends(get_db)) -> dict:
+    """For someone who has forgotten their password: a one-time password, shown to the manager once.
+
+    The person's existing sign-ins stop working, and the one-time password only lets them choose their own.
+    """
+    u = db.get(User, user_id)
+    if not u or u.org_id != ctx.org.id:
+        raise HTTPException(404, "找不到這個帳號")
+    if u.id == ctx.user.id:
+        raise HTTPException(409, "自己的密碼請用「變更密碼」")
+    temporary = new_temporary_password()
+    u.password_hash = hash_password(temporary)
+    u.password_changed_at = datetime.now(timezone.utc).replace(microsecond=0)
+    u.must_change_password = True
+    audit_user(db, ctx, "user.password.reset", "user", u.id)
+    return {"temporaryPassword": temporary}
 
 
 @router.get("/audit")

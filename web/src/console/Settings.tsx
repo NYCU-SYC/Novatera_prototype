@@ -213,7 +213,7 @@ function Stations({ admin }: { admin: boolean }) {
   )
 }
 
-interface Account { id: string; email: string; name: string; role: 'admin' | 'therapist' | 'staff'; active: boolean }
+interface Account { id: string; email: string; name: string; role: 'admin' | 'therapist' | 'staff'; active: boolean; mustChangePassword: boolean }
 const ROLE = { admin: '機構主管', therapist: '治療師', staff: '現場人員' } as const
 
 function Accounts({ d, onChange }: { d: SettingsData; onChange: () => void }) {
@@ -228,6 +228,11 @@ function Accounts({ d, onChange }: { d: SettingsData; onChange: () => void }) {
   const refresh = () => void qc.invalidateQueries({ queryKey: ['users'] })
   const create = useMutation({ mutationFn: () => api.post('/users', form), onSuccess: () => { setForm({ email: '', displayName: '', role: 'staff', password: '' }); refresh(); toast.done('帳號已建立') }, onError: (e) => toast.fail(e) })
   const patch = useMutation({ mutationFn: (v: { id: string; active: boolean }) => api.patch(`/users/${v.id}`, { active: v.active }), onSuccess: refresh, onError: (e) => toast.fail(e) })
+  // Forgotten password: a one-time password is made and shown here once. It is not kept anywhere it can be read again.
+  const [resetting, setResetting] = useState<Account | null>(null)
+  const [oneTime, setOneTime] = useState<string | null>(null)
+  const reset = useMutation({ mutationFn: (id: string) => api.post<{ temporaryPassword: string }>(`/users/${id}/reset-password`), onSuccess: (out) => { setOneTime(out.temporaryPassword); refresh() }, onError: (e) => toast.fail(e) })
+  const closeReset = () => { setResetting(null); setOneTime(null) }
   if (!admin) return <Notice>機構資料與帳號由機構主管管理。目前有 {d.realClients} 位真實個案。</Notice>
   return (
     <div className="grid max-w-3xl gap-10">
@@ -248,7 +253,13 @@ function Accounts({ d, onChange }: { d: SettingsData; onChange: () => void }) {
                 <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
                   <div className="min-w-0 flex-1"><p className="font-[650] text-ink-900">{a.name}<span className="ml-2 text-sm font-[500] text-ink-500">{ROLE[a.role]}</span></p><p className="text-sm text-ink-600">{a.email}</p></div>
                   {!a.active ? <Tag tone="unclear">已停用</Tag> : null}
-                  {a.id !== me?.id ? <Button tone="ghost" onClick={() => patch.mutate({ id: a.id, active: !a.active })}>{a.active ? '停用' : '恢復'}</Button> : <span className="text-sm text-ink-500">您自己</span>}
+                  {a.active && a.mustChangePassword ? <Tag tone="unclear">還沒設定自己的密碼</Tag> : null}
+                  {a.id !== me?.id ? (
+                    <>
+                      {a.active ? <Button tone="ghost" onClick={() => setResetting(a)}>重設密碼</Button> : null}
+                      <Button tone="ghost" onClick={() => patch.mutate({ id: a.id, active: !a.active })}>{a.active ? '停用' : '恢復'}</Button>
+                    </>
+                  ) : <span className="text-sm text-ink-500">您自己</span>}
                 </li>
               ))}
             </ul>
@@ -258,10 +269,30 @@ function Accounts({ d, onChange }: { d: SettingsData; onChange: () => void }) {
           <Field label="姓名">{(id) => <TextInput id={id} value={form.displayName} onChange={(e) => setForm((f) => ({ ...f, displayName: e.target.value }))} maxLength={80} />}</Field>
           <Field label="電子郵件">{(id) => <TextInput id={id} type="email" autoComplete="off" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />}</Field>
           <Field label="角色">{(id) => <Select id={id} value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}><option value="staff">現場人員</option><option value="therapist">治療師</option><option value="admin">機構主管</option></Select>}</Field>
-          <Field label="初始密碼" hint="至少 10 個字元，請當面交給對方">{(id) => <TextInput id={id} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />}</Field>
+          <Field label="初始密碼" hint="至少 10 個字元，請當面交給對方。對方第一次登入時要換成自己的密碼">{(id) => <TextInput id={id} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />}</Field>
         </div>
         <Button tone="primary" className="mt-3" disabled={!form.email || !form.displayName || form.password.length < 10} busy={create.isPending} onClick={() => create.mutate()}>建立帳號</Button>
       </section>
+      <Dialog
+        open={resetting !== null}
+        onClose={closeReset}
+        title={oneTime ? '一次性密碼' : `重設 ${resetting?.name ?? ''} 的密碼`}
+        footer={oneTime ? <Button tone="primary" onClick={closeReset}>我已經交給對方</Button> : (
+          <>
+            <Button tone="ghost" onClick={closeReset}>取消</Button>
+            <Button tone="primary" busy={reset.isPending} onClick={() => resetting && reset.mutate(resetting.id)}>重設密碼</Button>
+          </>
+        )}
+      >
+        {oneTime ? (
+          <>
+            <p className="text-sm leading-relaxed text-ink-700">請當面或用電話交給 {resetting?.name}。這組密碼只顯示這一次，只能用來登入後設定自己的密碼。</p>
+            <p className="tabular mt-4 select-all rounded-md border border-ink-200 bg-ink-50 px-4 py-3 text-center text-2xl font-[700] tracking-wider text-ink-900" data-one-time>{oneTime}</p>
+          </>
+        ) : (
+          <p className="text-sm leading-relaxed text-ink-700">{resetting?.name} 目前的密碼會立刻失效，已經登入的裝置也會被登出。系統會產生一組一次性密碼，由您交給對方。</p>
+        )}
+      </Dialog>
     </div>
   )
 }

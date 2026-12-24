@@ -10,6 +10,8 @@ interface SessionState {
   signIn(email: string, password: string): Promise<Me>
   signOut(): void
   refresh(): Promise<void>
+  /** Sets a new password. The sign-in held here is replaced; every other one stops working. */
+  changePassword(current: string, next: string): Promise<Me>
 }
 
 export const useSession = create<SessionState>((set, get) => ({
@@ -42,6 +44,12 @@ export const useSession = create<SessionState>((set, get) => ({
       /* keep what we have */
     }
   },
+  async changePassword(current, next) {
+    const out = await api.post<{ token: string; user: Me }>('/auth/password', { currentPassword: current, newPassword: next })
+    credentials.set('staff', out.token)
+    set({ me: out.user, status: 'signedIn' })
+    return out.user
+  },
 }))
 
 onSignedOut((realm) => {
@@ -52,3 +60,5 @@ onSignedOut((realm) => {
 export function homeFor(role: string): string {
   return role === 'staff' ? '/staff' : '/console'
 }
+
+export const PASSWORD_PAGE = '/account/password'

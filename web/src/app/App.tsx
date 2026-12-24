@@ -8,6 +8,7 @@ import { Spinner, StatePanel } from '@/design/kit'
 // Each surface loads only its own code: the family's phone never downloads the pose model's glue.
 const Landing = lazy(() => import('./Landing'))
 const Login = lazy(() => import('./Login'))
+const Password = lazy(() => import('./Password'))
 const StaffApp = lazy(() => import('@/staff/StaffApp'))
 const ConsoleApp = lazy(() => import('@/console/ConsoleApp'))
 const FamilyApp = lazy(() => import('@/family/FamilyApp'))
@@ -40,6 +41,7 @@ function Root() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/account/password" element={<Password />} />
         <Route path="/staff/*" element={<StaffApp />} />
         <Route path="/console/*" element={<ConsoleApp />} />
         <Route path="/family/*" element={<FamilyApp />} />

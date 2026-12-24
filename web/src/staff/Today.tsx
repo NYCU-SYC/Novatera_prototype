@@ -5,7 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
-import { Camera, ChevronRight, Play, Settings2, TriangleAlert } from 'lucide-react'
+import { Camera, ChevronRight, MessageCircleQuestion, Play, Settings2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, api } from '@/data/api'
@@ -45,6 +45,7 @@ export default function Today() {
   const [envFor, setEnvFor] = useState<StationInfo | null>(null)
   const [confirmAgain, setConfirmAgain] = useState(false)
   const [absentOpen, setAbsentOpen] = useState(false)
+  const [coachOn, setCoachOn] = useState<string | null>(null)
 
   // A session ending or starting changes the roster; the live status tells us when to look again.
   const liveKey = Object.values(live).map((s) => `${s.stationId}:${s.stage}:${s.online}`).join('|')
@@ -86,6 +87,19 @@ export default function Today() {
     onSuccess: () => {
       setAbsentOpen(false)
       void qc.invalidateQueries({ queryKey: ['today'] })
+    },
+    onError: (e) => toast.fail(e),
+  })
+
+  const coach = useMutation({
+    mutationFn: () => api.post(`/stations/${stationId}/coach`, { clientId: selected }),
+    onSuccess: () => setCoachOn(stationId),
+    onError: (e) => toast.fail(e),
+  })
+  const coachAsk = useMutation({
+    mutationFn: (question: string | null) => api.post(`/stations/${coachOn}/coach/ask`, { question }),
+    onSuccess: (_out, question) => {
+      if (question === null) setCoachOn(null)
     },
     onError: (e) => toast.fail(e),
   })
@@ -240,6 +254,15 @@ export default function Today() {
                   </Button>
                   {link === 'offline' ? <p className="mt-2 text-center text-sm text-fog-600">離線中，無法啟動新的訓練。</p> : !station && !row.blocked && stationList.length > 0 ? <p className="mt-2 text-center text-sm text-ink-500">請先選一個空的訓練站。</p> : null}
 
+                  {row.state !== 'inProgress' && !row.blocked ? (
+                    <div className="mt-3 flex items-center justify-center gap-2">
+                      <Button tone="ghost" icon={<MessageCircleQuestion className="size-4" aria-hidden />} disabled={!station || link === 'offline'} busy={coach.isPending} onClick={() => coach.mutate()}>
+                        在訓練站開啟教練問答
+                      </Button>
+                      <Unvalidated />
+                    </div>
+                  ) : null}
+
                   {row.state === 'waiting' || row.state === 'absent' ? (
                     <div className="mt-4 border-t border-ink-100 pt-3 text-center">
                       {row.state === 'absent' ? (
@@ -289,6 +312,17 @@ export default function Today() {
               }
             >
               <p className="text-base leading-relaxed text-ink-700">今天的紀錄是「{row?.detail ?? STATE[row?.state ?? 'done'].label}」。確定要再啟動一次訓練嗎？</p>
+            </Dialog>
+
+            <Dialog open={!!coachOn} onClose={() => coachAsk.mutate(null)} title={`${row?.addressAs ?? ''}正在和教練說話`} footer={<Button tone="primary" busy={coachAsk.isPending && coachAsk.variables === null} onClick={() => coachAsk.mutate(null)}>結束對話</Button>}>
+              <p className="text-sm leading-relaxed text-ink-600">長者可以舉手選畫面上的問題。您也可以替他點一個問題；教練只回答訓練紀錄與動作說明，身體或用藥的問題會轉給治療師。</p>
+              <div className="mt-4 grid gap-2">
+                {['我今天做了什麼', '這星期做了幾次', '我有沒有進步', '為什麼要做這個'].map((q) => (
+                  <Button key={q} size="lg" disabled={coachAsk.isPending} onClick={() => coachAsk.mutate(q)}>
+                    {q}
+                  </Button>
+                ))}
+              </div>
             </Dialog>
 
             <Dialog open={absentOpen} onClose={() => setAbsentOpen(false)} title={`${row?.addressAs ?? ''}今天不做的原因`}>

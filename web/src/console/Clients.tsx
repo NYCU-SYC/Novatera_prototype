@@ -9,7 +9,7 @@ import { Archive, ClipboardPen, Copy, LineChart, Lock, Plus, Search, Trash2 } fr
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useSession } from '@/app/session'
-import { ApiError, api } from '@/data/api'
+import { ApiError, api, request } from '@/data/api'
 import { dayLabel } from '@/data/format'
 import type { ClientFile } from '@/data/types'
 import { Avatar, Button, Dialog, Field, Loaded, Notice, PageTitle, Segmented, StatePanel, Switch, Tag, TextArea, TextInput, useToast } from '@/design/kit'
@@ -184,6 +184,29 @@ function FileView({ id, lifeGoals, therapist }: { id: string; lifeGoals: string[
               </Line>
               <Line label="稱呼">
                 <Editable label="稱呼" value={c.addressAs} onSave={(v) => v && save.mutate({ addressAs: v })} maxLength={12} />
+              </Line>
+              <Line label="大頭照">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink-700">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="max-w-xs text-sm file:mr-3 file:min-h-10 file:rounded-md file:border file:border-ink-200 file:bg-white file:px-3 file:font-[600] file:text-ink-800"
+                    aria-label="上傳大頭照"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const form = new FormData()
+                      form.append('file', file)
+                      request(`/clients/${id}/photo`, { method: 'POST', raw: form })
+                        .then(() => {
+                          toast.done('大頭照已更新')
+                          void qc.invalidateQueries({ queryKey: ['client', id] })
+                        })
+                        .catch((err) => toast.fail(err))
+                    }}
+                  />
+                  <span className="text-ink-500">{c.hasPhoto ? '已有照片。報到時會顯示，幫長者確認是不是本人。' : '還沒有照片。報到時會只顯示稱呼。小於 2 MB。'}</span>
+                </label>
               </Line>
               <Line label="座位／編號">
                 <Editable label="座位或編號" value={c.seat} onSave={(v) => save.mutate({ seat: v || null })} maxLength={20} />

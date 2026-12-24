@@ -47,3 +47,14 @@
 - 姿勢模型用 `@mediapipe/tasks-vision`（官方文件的 `PoseLandmarker`、`runningMode: "VIDEO"`、`detectForVideo`）。模型檔由 `scripts/fetch-models` 從 Google 官方網址下載後自行託管，不走 CDN，因為訓練站要能離線運作。
 - 測試用的合成骨架只放在 `web/src/core/testing/`，有一個測試擋住產品程式引用它。
 - 雲端工作區可用：Node 22、Python 3.13、Chrome for Testing 159、ffmpeg；apt 可安裝 PostgreSQL 16。連不到 huggingface.co、storage.googleapis.com、cdn.jsdelivr.net。
+
+## 2026-12-24 後半：後端、三個入口與端到端
+
+- 新增假設（都列在 docs/QUALITY.md 待治療師確認）：次數自動增減的門檻、身體地標切點、方案的建議範圍、趨勢方向的門檻。
+- 機構主管不是超級使用者：臨床紀錄（禁忌事項、註記、計畫、報告、趨勢）只有治療師看得到。規格寫「管理者看全機構的彙總，看不到個別專業紀錄」。
+- 示範模式的鎖在伺服器：示範模式下不能建立真實個案，也不能替真實個案啟動訓練；簽核後更動臨床參數或開啟簽核沒涵蓋的長者端功能，立即回到示範模式。
+- 語言模型：三個用途共用一個核對函式；不設定就完全不連外。教練的問題分類與可回答的事實由規則決定，模型只改寫。
+- 語音辨識：瀏覽器一般的語音辨識會把聲音送到雲端，所以不用。只有在瀏覽器回報「可在裝置上辨識國語」時才啟用（語音關鍵詞、教練提問皆同）。
+- 姿勢模型的下載位址：Google 的 Pose Landmarker 指南目前把模型連到 huggingface.co/litert-community，`scripts/fetch-models.sh` 依此下載。
+- 由端到端測試發現並修正：長者看完示範不動時的無限循環（詳見 docs/TEST_LOG.md）。
+- 長-10 的出現時機改在訓練後確認之後。

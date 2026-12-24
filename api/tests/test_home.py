@@ -154,22 +154,42 @@ def test_the_look_at_the_room_only_chooses_among_fixed_sentences(api, model):
     assert look(api, "setup").json()["rejected"] == "notJson"
 
 
-def test_the_closing_summary_must_match_the_counts_and_prescribe_nothing(api, model):
-    facts = {"reps": 12, "reached": 10, "minutes": 6, "exercises": ["坐姿雙手側舉", "手摸頭頂"]}
+def test_the_closing_sentence_carries_no_numbers_and_prescribes_nothing(api, model):
+    facts = {"reps": 12, "onTarget": 10, "steady": 12, "minutes": 6, "exercises": [{"name": "雙手側舉", "reps": 8, "onTarget": 7}, {"name": "手摸頭頂", "reps": 4, "onTarget": 3}]}
     url = f"{V}/home/summary"
-    model.text = '{"text": "今天做了 12 下，有 10 下到位。動作越來越穩，慢慢來就很好。"}'
-    assert api.post(url, json={"facts": facts}).json()["text"] == "今天做了12下，有10下到位。動作越來越穩，慢慢來就很好。"
-    # A number that is not in the record, a prescription, an angle, pain: each is refused, and the device falls back to its own wording.
-    for bad in ('{"text": "今天做了 15 下，很棒。"}', '{"text": "做得很好。下次要增加到 12 下。"}', '{"text": "手舉到 90 度了，很好。"}',
-                '{"text": "做了 12 下，忍著痛也完成了。"}', '{"text": "Great job, 12 reps."}', "不是 JSON"):
+    model.text = '{"text": "雙手側舉做得很穩，慢慢來就很好"}'
+    assert api.post(url, json={"facts": facts}).json()["text"] == "雙手側舉做得很穩，慢慢來就很好。"
+    # The model is told how the session went in words. It is given no number to repeat, and no picture.
+    sent = model.sent[-1]["json"]["messages"][1]["content"]
+    assert sent == "今天的紀錄：\n做的動作：雙手側舉、手摸頭頂\n動作幅度：大多有到位\n姿勢：姿勢都很穩"
+    # Everyday "一下" is speech, not a count.
+    model.text = '{"text": "今天辛苦了，休息一下再喝點水。"}'
+    assert api.post(url, json={"facts": facts}).json()["text"] == "今天辛苦了，休息一下再喝點水。"
+    # Any count (in digits or in words), a prescription, an angle, pain, another language, a movement that was not done,
+    # two sentences, or "every one was on target" when the record says otherwise: each is refused.
+    for bad in ('{"text": "今天做了 12 下，很棒。"}', '{"text": "今天完成十二下，表現很好。"}', '{"text": "做得很好，下次要增加一點。"}',
+                '{"text": "手舉到九十度了，很好。"}', '{"text": "忍著痛也完成了，很棒。"}', '{"text": "Great job today."}',
+                '{"text": "身體側彎做得很順。"}', '{"text": "做得很好。明天繼續。"}', '{"text": "每一下都到位，真好。"}', "不是 JSON"):
         model.text = bad
         out = api.post(url, json={"facts": facts}).json()
         assert out["text"] is None and out["reason"] in ("failedCheck", "notJson"), bad
-    # Only counts went to the model: no picture.
-    sent = model.sent[-1]["json"]["messages"][1]["content"]
-    assert isinstance(sent, str) and "image" not in sent
+    # "Every one was steady" is fine here, because the record says so; it is refused when it does not.
+    model.text = '{"text": "每一下都很穩，照這樣就很好。"}'
+    assert api.post(url, json={"facts": facts}).json()["text"] == "每一下都很穩，照這樣就很好。"
+    assert api.post(url, json={"facts": {**facts, "steady": 9}}).json()["reason"] == "failedCheck"
+    # Nothing to write about: refused before the model is asked.
+    assert api.post(url, json={"facts": {"reps": 0}}).status_code == 422
     model.fail = True
     assert api.post(url, json={"facts": facts}).json()["reason"] == "noReply"
+
+
+def test_how_the_session_went_is_put_in_words_not_numbers():
+    f = home_router.SummaryFacts
+    words = home_router._picture_in_words
+    assert words(f(reps=5, on_target=5, steady=5)) == "今天的紀錄：\n動作幅度：每一下都到位\n姿勢：姿勢都很穩"
+    assert "大約一半到位" in words(f(reps=10, on_target=5, steady=8)) and "姿勢大多很穩" in words(f(reps=10, on_target=5, steady=8))
+    assert "多數還差一點，沒有關係" in words(f(reps=10, on_target=2, steady=3)) and "有幾下身體有借力" in words(f(reps=10, on_target=2, steady=3))
+    assert not any(ch.isdigit() for ch in words(f(reps=26, on_target=22, steady=24, exercises=[{"name": "雙手側舉", "reps": 16}])))
 
 
 # ---------------------------------------------------------------- is the model able to answer in time?

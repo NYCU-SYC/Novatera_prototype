@@ -92,7 +92,7 @@ export function Report({ result, summary, onHome, onAgain, againLabel }: { resul
         <div className="hm-quote">
           <p>{summary.source === 'model' ? summary.headline : summary.tip}</p>
           {summary.source === 'model' && summary.tip ? <p style={{ marginTop: '0.4em' }}>{summary.tip}</p> : null}
-          <small>{summary.source === 'model' ? '小葉教練（AI）依今天的紀錄寫的話，數字已經和紀錄核對過。' : '小葉教練的固定提醒，依今天最常出現的情況挑選。'}</small>
+          <small>{summary.source === 'model' ? '小葉教練（AI）看了今天的紀錄後寫的一句話，用語經過檢查。數字以上面的紀錄為準。' : '小葉教練的固定提醒，依今天最常出現的情況挑選。'}</small>
         </div>
       ) : null}
 

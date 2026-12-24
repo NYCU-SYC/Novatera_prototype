@@ -252,36 +252,64 @@ def coach_look(body: LookIn, peer: str = Depends(local_peer)) -> dict:
             "ms": ms, "model": model, "rejected": verdict.rejected, "modelView": verdict.model_view}
 
 
+class SummaryFacts(Camel):
+    # Counts only: how many repetitions, how many on target, how many steady. No names of people, no pictures.
+    reps: int = 0
+    on_target: int = 0
+    steady: int = 0
+    minutes: int = 0
+    exercises: list[dict] = []
+
+
 class SummaryIn(Camel):
-    # Counts only: how many repetitions, how many on target, how many steady, how many minutes. No names, no pictures.
-    facts: dict
+    facts: SummaryFacts
 
 
 SUMMARY_SYSTEM = (
-    "你是陪長者在家做運動的教練。請依照提供的 JSON，用臺灣的繁體中文寫兩句話，在運動結束時給長者看。\n"
+    "你是陪長者在家做運動的教練小葉。長者剛做完今天的運動。請依照「今天的紀錄」，用臺灣的繁體中文寫一句溫和、具體的鼓勵，給長者看。\n"
     "規則：\n"
-    "1. 第一句說今天做到的事，第二句給一個溫和、具體的鼓勵。兩句合計 45 個字以內。\n"
-    "2. 只能使用 JSON 裡的數字，數量用阿拉伯數字；不要提角度、分數、百分比。\n"
-    "3. 不比較別人，不批評，不說退步；不提疾病、疼痛、治療，也不給任何醫療或運動處方的建議（例如要做幾下、要加多少）。\n"
-    "4. 不要稱呼名字，不要用驚嘆號。\n"
-    "只輸出一個 JSON 物件，不要其他文字：{\"text\": \"兩句話\"}"
+    "1. 只寫一句，最多 28 個字。\n"
+    "2. 不要出現任何數字（阿拉伯數字或國字數字都不要），不要提次數、角度、分數、百分比或時間。\n"
+    "3. 只能提到「今天的紀錄」裡出現的動作名稱。\n"
+    "4. 不比較別人，不批評，不說退步；不提疾病、疼痛、治療；不要求下次多做、加快或用力。\n"
+    "5. 不要稱呼名字，不要用驚嘆號。\n"
+    "只輸出一個 JSON 物件，不要其他文字：{\"text\": \"一句話\"}"
 )
 # A closing line must not turn into a prescription for next time.
 # Nor mention pain, illness or treatment, or praise pushing through.
 SUMMARY_BANNED = [*ELDER_BANNED, "下次要", "明天要", "每天要", "應該", "建議你", "建議您", "增加", "加到", "挑戰",
                   "痛", "疼", "酸", "麻", "暈", "喘", "傷", "病", "藥", "診", "醫", "治療", "忍", "撐", "堅持", "用力", "努力一點", "不要停"]
+# The numbers are the device's own, shown above the sentence. The model's sentence carries none, so it cannot
+# attach the right number to the wrong thing ("5 下到位" when 5 were done and 3 were on target).
+_ANY_COUNT = re.compile(r"\d|[二兩三四五六七八九十百千]+\s*(?:下|次|組|分鐘|個動作|度|天|週|秒)|一(?:組|分鐘|個動作|度|秒)")
+_ALL_ON_TARGET = re.compile(r"(?:每一?下|每一?次|全部|通通|都).{0,4}(?:到位|做到)")
+_ALL_STEADY = re.compile(r"(?:每一?下|每一?次|全部|通通|都).{0,4}穩")
+
+
+def _picture_in_words(f: SummaryFacts) -> str:
+    """The session as the model is told it: which movements, and how they went, in words. No numbers."""
+    reps = max(1, f.reps)
+    on, steady = f.on_target / reps, f.steady / reps
+    names = [str(e.get("name")) for e in f.exercises if e.get("name")]
+    reach = "每一下都到位" if f.on_target >= f.reps else "大多有到位" if on >= 0.75 else "大約一半到位" if on >= 0.4 else "多數還差一點，沒有關係"
+    hold = "姿勢都很穩" if f.steady >= f.reps else "姿勢大多很穩" if steady >= 0.75 else "有幾下身體有借力"
+    return "今天的紀錄：\n" + (f"做的動作：{'、'.join(names)}\n" if names else "") + f"動作幅度：{reach}\n姿勢：{hold}"
 
 
 @router.post("/summary")
 def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
-    """Two closing sentences written by the local model from the session's own counts. Checked; null when they do not pass."""
+    """One closing sentence of encouragement from the local model, written from how the session went. Checked; null when it does not pass.
+
+    The counts themselves are never the model's to state: the device shows them, and this sentence is not allowed a number.
+    """
     found = _model()
     if not found:
         return {"text": None, "reason": "noModel"}
     base, model = found
-    if len(json.dumps(body.facts)) > 4000:
-        raise HTTPException(413, "內容太長")
-    text, ms = _ask(base, model, [{"role": "system", "content": SUMMARY_SYSTEM}, {"role": "user", "content": json.dumps(body.facts, ensure_ascii=False)}], 120, 8.0)
+    f = body.facts
+    if f.reps <= 0 or len(json.dumps(f.exercises)) > 4000:
+        raise HTTPException(422, "沒有可以寫的紀錄")
+    text, ms = _ask(base, model, [{"role": "system", "content": SUMMARY_SYSTEM}, {"role": "user", "content": _picture_in_words(f)}], 80, 8.0)
     if text is None:
         return {"text": None, "reason": "noReply", "ms": ms, "model": model}
     m = _JSON.search(text)
@@ -293,9 +321,23 @@ def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
     if not isinstance(line, str):
         return {"text": None, "reason": "notJson", "ms": ms, "model": model}
     line = re.sub(r"\s+", "", line.strip().strip("「」\"'"))
-    problems = grounded(line, numbers_in(body.facts), banned=SUMMARY_BANNED, patterns=ELDER_PATTERNS, max_sentences=2, max_sentence_chars=30)
+    if line and line[-1] not in "。！？":
+        line += "。"
+    problems = grounded(line, set(), banned=SUMMARY_BANNED, patterns=ELDER_PATTERNS, max_sentences=1, max_sentence_chars=30)
+    # `grounded` refuses "一下" as a count; here it is everyday speech ("慢慢來一下"). What must not appear is a real count.
+    problems = [p for p in problems if not p.startswith("數量請用阿拉伯數字")]
+    if _ANY_COUNT.search(line):
+        problems.append("這一句不能有數字，數字由紀錄顯示")
     if re.search(r"[A-Za-z]", line) or any(ch in posture.SIMPLIFIED_ONLY for ch in line):
         problems.append("不是臺灣的繁體中文")
+    today = {str(e.get("name")) for e in f.exercises if e.get("name")}
+    known = {str(e.get("spokenName")) for e in exercises().values()} | {str(e.get("name")) for e in exercises().values()}
+    if any(name and name in line and name not in today for name in known):
+        problems.append("提到今天沒有做的動作")
+    if f.on_target < f.reps and _ALL_ON_TARGET.search(line):
+        problems.append("說每一下都到位，和紀錄不符")
+    if f.steady < f.reps and _ALL_STEADY.search(line):
+        problems.append("說每一下都很穩，和紀錄不符")
     if problems:
         return {"text": None, "reason": "failedCheck", "problems": problems, "ms": ms, "model": model}
     return {"text": line, "reason": None, "ms": ms, "model": model}

@@ -16,6 +16,10 @@ from .station import alert_out
 
 router = APIRouter(tags=["staff"])
 
+# How long a person stays "in progress" after their station drops off the network. An assumption about
+# how long a network blip lasts next to how long staff should wait before starting the person elsewhere.
+OFFLINE_GRACE_S = 120
+
 ABSENCE_REASONS = ["請假", "身體不適", "不想做"]
 ORANGE_RESOLUTIONS = ["擺位", "沒聽懂", "不想做", "其他"]
 RED_RESOLUTIONS = ["換動作繼續", "今天結束", "誤觸", "其他"]
@@ -43,14 +47,28 @@ def today(ctx: UserCtx = Depends(current_user), db: Session = Depends(get_db)) -
     by_client: dict[uuid.UUID, TrainingSession] = {s.client_id: s for s in sessions}
     marks = {m.client_id: m for m in db.scalars(select(AttendanceMark).where(AttendanceMark.client_id.in_(ids), AttendanceMark.day == day))} if ids else {}
     published = set(db.scalars(select(Plan.client_id).where(Plan.client_id.in_(ids), Plan.status == "published"))) if ids else set()
-    live = {s.get("clientId"): s for s in hub.status.values() if s.get("clientId") and s.get("stage") not in (None, "standby")}
+    # A station that dropped off the network may still be running its session (it keeps the record and sends it
+    # later), so the person stays "in progress" for a short while. Past that, the station is taken to be gone
+    # (closed, crashed, switched off) and the person can be started again somewhere else.
+    def _still_running(s: dict) -> bool:
+        if s.get("online", True):
+            return True
+        try:
+            gone = datetime.now(timezone.utc) - datetime.fromisoformat(str(s.get("at")))
+        except ValueError:
+            return False
+        return gone.total_seconds() < OFFLINE_GRACE_S
+
+    seen = [s for s in hub.status.values() if s.get("clientId") and s.get("stage") not in (None, "standby")]
+    live = {s.get("clientId"): s for s in seen if _still_running(s)}
+    lost = {s.get("clientId"): s for s in seen if not _still_running(s)}
 
     rows = []
     for c in clients:
         s = by_client.get(c.id)
         on = live.get(str(c.id))
         if on:
-            state, detail = "inProgress", on.get("stationName")
+            state, detail = "inProgress", on.get("stationName") if on.get("online", True) else f"{on.get('stationName')}（離線中）"
         elif s and s.end_reason not in NOT_STARTED:
             state = "done" if s.end_reason == "completed" else "endedEarly"
             detail = f"{s.exercises_done} 個動作，{s.reps_verified + s.reps_led} 下"
@@ -63,10 +81,13 @@ def today(ctx: UserCtx = Depends(current_user), db: Session = Depends(get_db)) -
             blocked = "同意書未完成"
         elif c.id not in published:
             blocked = "尚無已發佈的方案"
+        gone = lost.get(str(c.id))
         rows.append({
             "id": str(c.id), "name": c.full_name, "addressAs": c.address_as, "seat": c.seat, "hasPhoto": c.photo is not None,
             "state": state, "detail": detail, "blocked": blocked, "staffNote": c.staff_note, "needsOnboarding": c.needs_onboarding,
             "demo": c.demo,
+            # Said to staff when the station this person was on went away mid-session.
+            "interrupted": f"{gone.get('stationName')}在訓練中離線。如果那一站還開著，紀錄會在連線恢復後補上。" if gone and state == "waiting" else None,
         })
     return {"day": day.isoformat(), "clients": rows, "absenceReasons": ABSENCE_REASONS, "demoMode": ctx.org.demo_mode}
 

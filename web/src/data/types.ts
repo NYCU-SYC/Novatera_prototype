@@ -31,6 +31,8 @@ export interface StationStatus {
   minutesLeft?: number | null
   tracking?: string | null
   latencyMs?: number | null
+  /** The station's page is not in front, so its camera is not being read. */
+  hidden?: boolean
 }
 
 export interface StationInfo {
@@ -78,6 +80,8 @@ export interface RosterRow {
   staffNote: string | null
   needsOnboarding: boolean
   demo: boolean
+  /** Set when the station this person was on went away in the middle of a session. */
+  interrupted?: string | null
 }
 
 export interface ClientFile {

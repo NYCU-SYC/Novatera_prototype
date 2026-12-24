@@ -185,3 +185,4 @@ export type AlertCode =
   | 'onboardingStuck'
   | 'standingNeedsStaff'
   | 'cameraFailed'
+  | 'stationHidden'

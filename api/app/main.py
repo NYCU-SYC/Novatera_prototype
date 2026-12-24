@@ -28,7 +28,14 @@ log = logging.getLogger("novatera")
 
 # What a station may say about itself. Anything else in a status message is dropped: no images, no landmarks.
 STATUS_KEYS = {"stage", "clientId", "clientName", "exerciseName", "exerciseIndex", "exerciseCount", "set", "sets", "rep", "reps", "overlay",
-               "prompt", "followAlong", "needsStaff", "minutesLeft", "demoData", "startedAt", "nextClientName", "tracking", "latencyMs"}
+               "prompt", "followAlong", "needsStaff", "minutesLeft", "demoData", "startedAt", "nextClientName", "tracking", "latencyMs",
+               # True when the station's page is not in front (another tab, a covered or minimised window):
+               # the browser gives such a page no camera pictures, so nothing is being watched.
+               "hidden"}
+
+
+# A station that has said nothing for this long is shown as offline, whatever its connection claims.
+STATION_SILENCE_LIMIT_S = 90
 
 
 async def _housekeeping() -> None:
@@ -55,6 +62,7 @@ async def _housekeeping() -> None:
 
             for org_id, alert in await asyncio.to_thread(work):
                 await hub.to_staff(org_id, {"type": "alertEscalated", "alert": alert})
+            await hub.drop_silent(STATION_SILENCE_LIMIT_S)
         except Exception:
             log.exception("housekeeping failed")
 
@@ -122,6 +130,7 @@ def create_app() -> FastAPI:
             await ws.send_text(json.dumps({"type": "ready"}))
             while True:
                 msg = json.loads(await ws.receive_text())
+                hub.touch(station_id)
                 if msg.get("type") == "status":
                     status = {k: v for k, v in (msg.get("status") or {}).items() if k in STATUS_KEYS}
                     status["stationName"] = name

@@ -5,7 +5,7 @@
  */
 import { useMutation } from '@tanstack/react-query'
 import { clsx } from 'clsx'
-import { BellRing, CircleCheck, Eye, UserRoundPlus, WifiOff } from 'lucide-react'
+import { BellRing, CircleCheck, Eye, UserRoundPlus, WifiOff, EyeOff } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useSession } from '@/app/session'
@@ -159,6 +159,12 @@ function StationCard({ card }: { card: Card }) {
           {stageLine(s)}
           {s.followAlong ? '｜跟做模式' : ''}
           {typeof s.minutesLeft === 'number' && s.stage !== 'standby' ? <span className="text-ink-500">｜約 {Math.max(1, s.minutesLeft)} 分鐘後結束</span> : null}
+        </p>
+      ) : null}
+      {s && s.online && s.hidden ? (
+        <p className="mt-1.5 flex items-center gap-1.5 text-sm font-[600] text-persimmon-700">
+          <EyeOff className="size-4" aria-hidden />
+          這一站的畫面不在最前面（被切到別的分頁，或視窗被蓋住），鏡頭沒有在運作。
         </p>
       ) : null}
       {card.alerts.map((a) => (

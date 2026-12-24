@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -26,6 +27,8 @@ class Hub:
         # Latest status per station, so a staff device that connects gets the picture at once.
         self.status: dict[uuid.UUID, dict[str, Any]] = {}
         self.station_org: dict[uuid.UUID, uuid.UUID] = {}
+        # When each station was last heard from, to notice a connection that died without closing.
+        self.heard: dict[uuid.UUID, float] = {}
         self.loop: asyncio.AbstractEventLoop | None = None
 
     def bind_loop(self) -> None:
@@ -42,6 +45,28 @@ class Hub:
     def add_station(self, org_id: uuid.UUID, station_id: uuid.UUID, ws: WebSocket) -> None:
         self.stations[station_id] = ws
         self.station_org[station_id] = org_id
+        self.heard[station_id] = time.monotonic()
+
+    def touch(self, station_id: uuid.UUID) -> None:
+        self.heard[station_id] = time.monotonic()
+
+    async def drop_silent(self, max_silence_s: float) -> list[uuid.UUID]:
+        """Marks as offline every station that has said nothing for too long.
+
+        A station reports once a second and pings every few seconds. When the Wi-Fi drops or a cable is
+        pulled the connection can stay "open" for minutes; staff would go on seeing the station as online
+        and their commands would vanish. The limit is generous because a station whose page is in the
+        background is slowed down by the browser and speaks much less often.
+        """
+        now = time.monotonic()
+        gone = [(sid, ws) for sid, ws in list(self.stations.items()) if now - self.heard.get(sid, now) > max_silence_s]
+        for sid, ws in gone:
+            await self.remove_station(sid, ws)
+            try:
+                await ws.close(code=4408)
+            except Exception:
+                pass
+        return [sid for sid, _ in gone]
 
     async def remove_station(self, station_id: uuid.UUID, ws: WebSocket) -> None:
         if self.stations.get(station_id) is ws:

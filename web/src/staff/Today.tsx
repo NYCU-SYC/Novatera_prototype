@@ -62,7 +62,9 @@ export default function Today() {
       const st = live[s.id]
       const online = st ? st.online : s.online
       const busy = online && !!st?.stage && st.stage !== 'standby'
-      return { ...s, online, busy, free: s.paired && online && !busy }
+      // A station whose page is not in front is not reading its camera: nothing can be started on it.
+      const hidden = online && !!st?.hidden
+      return { ...s, online, busy, hidden, free: s.paired && online && !busy && !hidden }
     })
   }, [stations.data, live])
   const free = stationList.filter((s) => s.free)
@@ -220,7 +222,7 @@ export default function Today() {
                     ) : (
                       <div className="mt-2 grid gap-2">
                         {stationList.map((s) => {
-                          const why = !s.paired ? '尚未配對' : !s.online ? '沒有連線' : s.busy ? `使用中${live[s.id]?.clientName ? `｜${live[s.id]?.clientName}` : ''}` : s.envCheckedToday ? '空' : '空｜今天還沒檢查環境'
+                          const why = !s.paired ? '尚未配對' : !s.online ? '沒有連線' : s.busy ? `使用中${live[s.id]?.clientName ? `｜${live[s.id]?.clientName}` : ''}` : s.hidden ? '畫面不在最前面，鏡頭沒有在運作' : s.envCheckedToday ? '空' : '空｜今天還沒檢查環境'
                           return (
                             <label key={s.id} className={clsx('flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3', stationId === s.id ? 'border-leaf-600 bg-leaf-50' : 'border-ink-200', !s.free && 'cursor-not-allowed opacity-60')}>
                               <input type="radio" name="station" className="size-5 accent-leaf-700" disabled={!s.free} checked={stationId === s.id} onChange={() => setStationId(s.id)} />
@@ -252,6 +254,7 @@ export default function Today() {
                   >
                     {row.state === 'inProgress' ? '訓練進行中' : '開始'}
                   </Button>
+                  {row.interrupted ? <p className="mt-2 text-sm text-persimmon-700">{row.interrupted}</p> : null}
                   {link === 'offline' ? <p className="mt-2 text-center text-sm text-fog-600">離線中，無法啟動新的訓練。</p> : !station && !row.blocked && stationList.length > 0 ? <p className="mt-2 text-center text-sm text-ink-500">請先選一個空的訓練站。</p> : null}
 
                   {row.state !== 'inProgress' && !row.blocked ? (

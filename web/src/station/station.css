@@ -753,6 +753,41 @@ button.st-exit {
   gap: calc(2 * var(--u));
 }
 
+/* Staff controls on the station itself, shown only while it is offline and a step is waiting for staff. */
+.st-staffbar {
+  position: fixed;
+  left: 50%;
+  top: 3rem;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  max-width: 94vw;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.9rem;
+  background: var(--color-ink-900);
+  color: #fff;
+  font-size: clamp(0.9rem, 1.9vh, 1.25rem);
+  font-weight: 650;
+}
+.st-staffbar button {
+  min-height: 2.75rem;
+  padding: 0.3rem 1rem;
+  border-radius: 0.6rem;
+  border: 2px solid #fff;
+  background: #fff;
+  color: var(--color-ink-900);
+  font: inherit;
+  cursor: pointer;
+}
+.st-staffbar button:focus-visible {
+  outline: 3px solid var(--color-leaf-500);
+  outline-offset: 2px;
+}
+
 .st-linknote {
   position: fixed;
   left: 50%;

@@ -180,7 +180,24 @@ def test_start_needs_consent_plan_check_and_a_connected_station(api, world, db):
         status = hub.status[world.station_id]
         assert "landmarks" not in status and "image" not in status and status["stage"] == "training"
         roster = api.get(f"{V}/today", headers=h).json()["clients"]
-        assert roster[0]["state"] == "inProgress"
+        assert roster[0]["state"] == "inProgress" and roster[0]["detail"] == "1 號站"
+        # A station whose page is not in front is reading no camera: nothing starts on it, and the reason is said.
+        ws.send_json({"type": "status", "status": {"stage": "standby", "hidden": True}})
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["type"] == "pong"
+        assert "不在最前面" in api.post(url, json=body, headers=h).json()["detail"]
+        ws.send_json({"type": "status", "status": {"stage": "training", "clientId": str(world.client_id), "hidden": False}})
+        ws.send_json({"type": "ping"})
+        assert ws.receive_json()["type"] == "pong"
+    # The station dropped off the network mid-session. For a short while the person still counts as in progress
+    # (the station may be carrying on and will send its record later) ...
+    roster = api.get(f"{V}/today", headers=h).json()["clients"]
+    assert roster[0]["state"] == "inProgress" and roster[0]["detail"] == "1 號站（離線中）" and roster[0]["interrupted"] is None
+    # ... after that the station is taken to be gone, and the person can be started again elsewhere.
+    hub.status[world.station_id]["at"] = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    roster = api.get(f"{V}/today", headers=h).json()["clients"]
+    assert roster[0]["state"] == "waiting" and "1 號站在訓練中離線" in roster[0]["interrupted"]
+    hub.status.clear()
     c = db.get(Client, world.client_id)
     c.consent_at = None
     db.commit()
@@ -616,3 +633,32 @@ def test_posture_coach_uses_only_a_local_model_and_passes_on_only_checked_wordin
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+def test_a_station_that_goes_silent_is_shown_as_offline():
+    """A connection that died without closing must not leave the station looking online."""
+    import asyncio
+
+    from app.hub import Hub
+
+    class Quiet:
+        closed = None
+        async def send_text(self, text): pass
+        async def close(self, code=1000): self.closed = code
+
+    async def run() -> None:
+        hub = Hub()
+        org, a, b = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        ws_a, ws_b = Quiet(), Quiet()
+        hub.add_station(org, a, ws_a)
+        hub.add_station(org, b, ws_b)
+        await hub.station_status(org, a, {"stage": "training", "stationName": "1 號站"})
+        await hub.station_status(org, b, {"stage": "standby", "stationName": "2 號站"})
+        hub.heard[a] -= 200  # nothing from station A for over three minutes
+        hub.touch(b)
+        assert await hub.drop_silent(90) == [a]
+        assert not hub.is_online(a) and hub.is_online(b)
+        assert hub.status[a]["online"] is False and hub.status[a]["stage"] == "training" and ws_a.closed == 4408
+        assert hub.status[b]["online"] is True and ws_b.closed is None
+
+    asyncio.run(run())

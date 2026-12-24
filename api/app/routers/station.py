@@ -177,6 +177,8 @@ def start_session(station_id: uuid.UUID, body: StartIn, ctx: UserCtx = Depends(c
     current = hub.status.get(s.id) or {}
     if current.get("stage") not in (None, "standby"):
         raise HTTPException(409, "這一站正在使用中")
+    if current.get("hidden"):
+        raise HTTPException(409, "訓練站的畫面不在最前面（被切到別的分頁，或視窗被蓋住），鏡頭沒有在運作。請先把訓練站的畫面切到最前面")
     ok = hub.send_station(s.id, {"type": "start", "context": build_context(db, client, plan), "startedBy": ctx.user.display_name})
     if not ok:
         raise HTTPException(503, "訊息沒有送到訓練站，請再試一次")

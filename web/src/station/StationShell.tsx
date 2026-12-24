@@ -9,6 +9,7 @@
  */
 import { Check, CircleAlert, CircleDashed, Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useStore } from 'zustand'
 import { Wordmark } from '@/app/Wordmark'
 import { HandRaiseDetector } from '@/core/gestures'
 import { resolveParams, type Params } from '@/core/params'
@@ -278,6 +279,8 @@ function statusOf(view: StationView, startedAt: number | null, estimatedMinutes:
     tracking: view.clarity.stage,
     latencyMs: Math.round(stats.captureToPoseMs),
     demoData: view.demoData,
+    // The page is not in front, so the browser is giving it no camera pictures.
+    hidden: document.visibilityState !== 'visible',
   }
 }
 
@@ -427,7 +430,49 @@ function LiveStation({ me, onReload, makeSource }: { me: StationMe; onReload: ()
         <StationApp runtime={runtime} />
       )}
       <LinkNote link={link} pending={pending} />
+      {link !== 'online' && !coach && !after ? <OfflineStaffBar runtime={runtime} /> : null}
     </>
+  )
+}
+
+/**
+ * With the network down, the staff member's own device cannot reach the
+ * station, and some steps wait for staff: turning the chair, coming over
+ * after a stop, confirming who is sitting there. So that a session is never
+ * stranded, the same answers are offered on the station's own screen, to the
+ * person standing at it, only while the station is offline and only on the
+ * steps that are waiting for staff.
+ */
+function OfflineStaffBar({ runtime }: { runtime: StationRuntime }) {
+  const view = useStore(runtime.store, (s) => s.view)
+  const actions: { label: string; command: StaffCommand }[] = []
+  if (view.overlay && view.overlay.kind !== 'absent') {
+    if (view.overlay.kind !== 'fall') actions.push({ label: '繼續訓練', command: { type: 'resume' } }, { label: '換下一個動作', command: { type: 'switchExercise' } })
+    actions.push({ label: '今天結束', command: { type: 'endToday' } })
+  } else if (view.stage === 'turnChair') {
+    actions.push({ label: '椅子轉好了', command: { type: 'chairTurned' } }, { label: '今天結束', command: { type: 'endToday' } })
+  } else if (view.stage === 'blocked') {
+    actions.push({ label: '我在旁邊，繼續', command: { type: 'staffPresent' } }, { label: '今天結束', command: { type: 'endToday' } })
+  } else if (view.stage === 'checkin') {
+    actions.push({ label: '人員代為確認', command: { type: 'confirmIdentity' } })
+  }
+  if (actions.length === 0) return null
+  return (
+    <div className="st-staffbar" role="group" aria-label="離線中，工作人員在這裡操作">
+      <span>離線中，工作人員請在這裡操作：</span>
+      {actions.map((a) => (
+        <button
+          key={a.label}
+          type="button"
+          onClick={() => {
+            if (view.overlay && !view.overlay.acknowledgedBy) runtime.command({ type: 'acknowledge', by: '現場人員' })
+            runtime.command(a.command)
+          }}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

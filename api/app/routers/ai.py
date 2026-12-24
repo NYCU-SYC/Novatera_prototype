@@ -287,7 +287,8 @@ def posture_coach(body: PostureIn, request: Request, ctx: StationCtx = Depends(c
         "ruleCue": body.facts.rule_cue if body.facts.rule_cue in allowed else None,
     }
     payload = {
-        "model": model, "max_tokens": 80, "temperature": 0, "stream": False,
+        # A short answer in JSON and nothing else: every extra word the model writes is delay for the person.
+        "model": model, "max_tokens": 64, "temperature": 0, "stream": False, "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": posture.SYSTEM},
             {"role": "user", "content": [
@@ -301,13 +302,15 @@ def posture_coach(body: PostureIn, request: Request, ctx: StationCtx = Depends(c
         with httpx.Client(timeout=get_settings().vlm_timeout_s) as http:
             r = http.post(base + "/chat/completions", json=payload)
             r.raise_for_status()
-            text = r.json()["choices"][0]["message"]["content"] or ""
+            answer = r.json()
+            text = answer["choices"][0]["message"]["content"] or ""
     except Exception:
         # No answer in time is not an error for the person exercising: nothing is said, the rules carry on.
         return {"source": "none", "issue": None, "advice": None, "ms": round((time.monotonic() - started) * 1000), "model": model, "rejected": "noReply", "modelView": None}
     ms = round((time.monotonic() - started) * 1000)
     verdict = posture.check(body.exercise_id, text, facts)
     advice = verdict.advice
+    usage = answer.get("usage") if isinstance(answer.get("usage"), dict) else {}
     return {
         "source": advice.source if advice else "none",
         "issue": advice.issue if advice else None,
@@ -316,6 +319,8 @@ def posture_coach(body: PostureIn, request: Request, ctx: StationCtx = Depends(c
         "model": model,
         "rejected": verdict.rejected,
         "modelView": verdict.model_view,
+        # How much the model read and wrote, for judging where the time goes. Counts only.
+        "tokens": {"prompt": usage.get("prompt_tokens"), "completion": usage.get("completion_tokens")},
     }
 
 

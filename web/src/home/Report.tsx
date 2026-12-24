@@ -139,7 +139,11 @@ export function Report({ result, summary, onHome, onAgain, againLabel }: { resul
           <Home aria-hidden />回首頁
         </button>
       </div>
-      <p className="hm-fine" style={{ marginTop: '1.2em' }}>{result.noPicture ? '這些數字是依時間帶著數的' : '這些數字是鏡頭估計出來的'}，可能有誤差，只給您自己參考，不是醫療評估。運動後如果疼痛、頭暈或胸悶沒有好轉，請聯絡家人或醫療人員。</p>
+      <p className="hm-fine" style={{ marginTop: '1.2em' }}>
+        {result.simulated
+          ? '這些數字來自模擬人形的預設動作，不是鏡頭量到的，也不是醫療評估。'
+          : `${result.noPicture ? '這些數字是依時間帶著數的' : '這些數字是鏡頭估計出來的，可能有誤差'}，只給您自己參考，不是醫療評估。運動後如果疼痛、頭暈或胸悶沒有好轉，請聯絡家人或醫療人員。`}
+      </p>
     </main>
   )
 }

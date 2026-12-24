@@ -20,7 +20,7 @@ from ..hub import hub
 from ..models import Alert, PoseSeries, TrainingSession
 from ..net import is_local_peer, vlm_is_local
 from ..schemas import Camel
-from ..services import coach, landmarks, llm, posture
+from ..services import coach, landmarks, llm, posture, vlm
 from ..services import orgs as org_service
 from ..services.sessions import week_stamps
 
@@ -247,7 +247,12 @@ def _posture_model(db: Session, ctx: StationCtx) -> tuple[str, str]:
         raise HTTPException(409, "尚未設定本機視覺模型（執行 scripts/setup-vlm.sh）")
     if not vlm_is_local(s.vlm_base_url):
         raise HTTPException(409, "視覺模型的位址不在本機或區域網路內，為了不讓影像離開現場，已拒絕這次要求")
-    return s.vlm_base_url.rstrip("/"), s.vlm_model
+    # A model that is installed is not necessarily one that can answer in time (see services/vlm.py): the one
+    # used is the one that has answered a question of this kind, which may be an installed fallback.
+    verdict = vlm.resolve()
+    if not verdict.choice:
+        raise HTTPException(409, (verdict.reason or "本機視覺模型目前不能使用") + (f"（{verdict.fix}）" if verdict.fix else ""))
+    return verdict.choice.base, verdict.choice.model
 
 
 @router.post("/station/posture-coach")

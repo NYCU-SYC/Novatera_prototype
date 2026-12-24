@@ -48,6 +48,7 @@ bash scripts/dev.sh
 | `NOVATERA_SECRET_KEY` | 正式環境必填 | 至少 32 字元；`NOVATERA_ENV=production` 時沒設定會拒絕啟動 |
 | `NOVATERA_LLM_PROVIDER` / `_BASE_URL` / `_API_KEY` / `_MODEL` | 否 | 文字生成。留空時使用固定句型與規則 |
 | `NOVATERA_VLM_BASE_URL` / `_MODEL` | 否 | 本機視覺模型，只接受本機或區域網路位址 |
+| `NOVATERA_VLM_FALLBACK_MODELS` | 否 | 設定的模型來不及回答時，依序改用這些已經安裝在同一台電腦上的模型（預設 `qwen3-vl:4b-instruct`）。不會自動下載；留空就不改用 |
 | `NOVATERA_SEED_PASSWORD` | 否 | 示範帳號密碼；留空會隨機產生並顯示一次 |
 
 金鑰只放在 `.env`。程式碼、版本控制與對話紀錄裡都不應該出現金鑰。
@@ -91,6 +92,7 @@ cd web && node e2e/full.mjs <截圖資料夾> <密碼>   # 完整流程
 cd web && node e2e/resilience.mjs <密碼>          # 頁面被蓋住、斷網、連續三次訓練（約 15 分鐘）
 cd web && node e2e/account.mjs <密碼>             # 帳號與密碼（會建立一個測試帳號，結束時停用）
 cd web && node e2e/a11y.mjs <輸出.json> <密碼>    # 47 個頁面與狀態的無障礙與尺寸檢查（約 10 分鐘）
+cd web && node e2e/home.mjs                        # 居家版：每一頁的無障礙與尺寸、完整訓練、鏡頭被拒、一分鐘體驗計時（約 13 分鐘，不需要密碼）
 
 # 正式版冒煙測試：先打包，再用正式模式啟動一個伺服器
 cd web && npm run build
@@ -135,3 +137,9 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
 - 在真實主機上把 `deploy/` 的範本跑起來並驗證一次，包括訓練站在 HTTPS 下取得鏡頭與載入模型。
 - 把三個示範帳號的密碼換掉或停用示範帳號。
 - 資安檢測、個資與同意書的法務確認、以同意參與者的影片完成動作判定的驗證。
+
+## 居家版
+
+`bash scripts/dev.sh` 啟動後，打開 `http://127.0.0.1:5173/home`；一分鐘體驗在 `/home/demo`。不需要帳號，也不需要資料庫裡有任何資料。
+
+AI 教練使用和機構版同一個本機模型。選模型時請注意：`bash scripts/setup-vlm.sh <模型>` 會先確認模型答得出教練的問題才寫入 `.env`。會先長篇推理的模型（例如 `qwen3-vl:2b`）在這裡答不出來，腳本會拒絕並保留原本的設定。設定頁有「檢查 AI 教練能不能用」，會顯示實際回答的是哪一個模型。

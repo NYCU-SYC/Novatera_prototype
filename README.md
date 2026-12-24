@@ -8,7 +8,7 @@
 
 系統處於**示範模式**：所有臨床參數都是開發用的起始值，尚未經職能治療師簽核；真實鏡頭與姿勢模型的即時辨識**尚未在實機上執行過**。詳見 [docs/QUALITY.md](docs/QUALITY.md) 的完成度與未完成清單，請先讀那一份。
 
-## 四個入口
+## 五個入口
 
 | 入口 | 網址 | 使用者 | 裝置 |
 | --- | --- | --- | --- |
@@ -16,6 +16,9 @@
 | 人員 App | `/staff` | 現場照服員 | 平板或手機 |
 | 治療師後台 | `/console` | 治療師、機構主管 | 電腦瀏覽器 |
 | 家屬 | `/family` | 家屬 | 手機瀏覽器，不需下載 App |
+| **居家版** | `/home` | 自己在家運動的人（不用登入） | 電腦、平板或手機，Chrome，需要鏡頭 |
+
+居家版（B2C）是 2026-12-25 新增的，另有一分鐘體驗 `/home/demo`。它的說明、迭代紀錄、測試結果與評分都在 [docs/HOME.md](docs/HOME.md)。
 
 ## 第一次在 Mac 上執行
 
@@ -33,6 +36,7 @@ web/     React + TypeScript 前端（四個入口都在這裡）
   src/core/         姿勢幾何、計次、代償、回饋決策、訓練流程：純 TypeScript，沒有畫面
   src/perception/   鏡頭與姿勢模型（MediaPipe Pose Landmarker，在瀏覽器內執行）
   src/station/      訓練站畫面與執行環境
+  src/home/         居家版：自主訓練流程、畫面、本機紀錄、AI 教練
   src/staff/ src/console/ src/family/   其餘三個入口
   src/design/       共用元件
 api/     FastAPI + PostgreSQL 後端
@@ -42,6 +46,7 @@ scripts/ 設定、啟動與下載模型
 
 ## 文件
 
+- [docs/HOME.md](docs/HOME.md)：居家版（B2C）：流程、混合架構、一分鐘體驗、迭代紀錄、評分、未驗證清單
 - [docs/QUALITY.md](docs/QUALITY.md)：品質自評、已完成／未完成／尚未驗證清單
 - [docs/TRACEABILITY.md](docs/TRACEABILITY.md)：28 頁需求與實作對照、六條流程的測試結果
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：系統架構、資料流、資料表、權限、AI 的使用界線

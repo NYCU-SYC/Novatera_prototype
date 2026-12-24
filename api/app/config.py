@@ -5,6 +5,7 @@ with the development secret.
 """
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-not-for-production-use-change-me"
@@ -14,7 +15,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), env_prefix="NOVATERA_", extra="ignore")
 
     env: str = "development"
-    database_url: str = "postgresql+psycopg://novatera:novatera_dev@127.0.0.1:5432/novatera"
+    # No password here: the connection string, with its password, comes from .env (see .env.example).
+    database_url: str = "postgresql+psycopg://novatera@127.0.0.1:5432/novatera"
     secret_key: str = DEV_SECRET
     access_token_minutes: int = 60 * 12
     # Where the built web app lives; when present the API serves it, so one origin serves everything.
@@ -37,6 +39,13 @@ class Settings(BaseSettings):
     pose_series_retention_days: int = 90
     family_remember_days: int = 30
     alert_escalate_after_s: int = 120
+
+    @field_validator("secret_key")
+    @classmethod
+    def _blank_secret_is_the_dev_secret(cls, v: str) -> str:
+        # A copied .env.example leaves this blank. In development that means "use the development secret";
+        # in production get_settings() refuses to start with it.
+        return v or DEV_SECRET
 
     @property
     def is_production(self) -> bool:

@@ -4,7 +4,10 @@ import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
-os.environ["NOVATERA_DATABASE_URL"] = os.environ.get("NOVATERA_TEST_DATABASE_URL", "postgresql+psycopg://novatera:novatera_dev@127.0.0.1:5432/novatera_test")
+from app.config import Settings  # noqa: E402
+
+# The test database sits next to the development one: same server and account, database name novatera_test.
+os.environ["NOVATERA_DATABASE_URL"] = os.environ.get("NOVATERA_TEST_DATABASE_URL") or Settings().database_url.rsplit("/", 1)[0] + "/novatera_test"
 os.environ["NOVATERA_LLM_PROVIDER"] = ""
 os.environ["NOVATERA_VLM_BASE_URL"] = ""
 

@@ -177,6 +177,15 @@ def test_the_closing_sentence_carries_no_numbers_and_prescribes_nothing(api, mod
     model.text = '{"text": "每一下都很穩，照這樣就很好。"}'
     assert api.post(url, json={"facts": facts}).json()["text"] == "每一下都很穩，照這樣就很好。"
     assert api.post(url, json={"facts": {**facts, "steady": 9}}).json()["reason"] == "failedCheck"
+    # Praise for what the record does not show, and any mention of leaning or shrugging (a real model wrote
+    # "身體借力也很好" about repetitions that were not steady): refused.
+    shaky = {**facts, "onTarget": 4, "steady": 6}
+    assert "有幾下還不太穩，沒有關係" in home_router._picture_in_words(home_router.SummaryFacts(reps=12, on_target=4, steady=6))
+    for bad in ('{"text": "動作很穩，真好。"}', '{"text": "雙手側舉都很到位，真好。"}', '{"text": "身體借力也很自然，很好。"}'):
+        model.text = bad
+        assert api.post(url, json={"facts": shaky}).json()["reason"] == "failedCheck", bad
+    model.text = '{"text": "慢慢來就好，今天辛苦了。"}'
+    assert api.post(url, json={"facts": shaky}).json()["text"] == "慢慢來就好，今天辛苦了。"
     # Nothing to write about: refused before the model is asked.
     assert api.post(url, json={"facts": {"reps": 0}}).status_code == 422
     model.fail = True
@@ -188,7 +197,7 @@ def test_how_the_session_went_is_put_in_words_not_numbers():
     words = home_router._picture_in_words
     assert words(f(reps=5, on_target=5, steady=5)) == "今天的紀錄：\n動作幅度：每一下都到位\n姿勢：姿勢都很穩"
     assert "大約一半到位" in words(f(reps=10, on_target=5, steady=8)) and "姿勢大多很穩" in words(f(reps=10, on_target=5, steady=8))
-    assert "多數還差一點，沒有關係" in words(f(reps=10, on_target=2, steady=3)) and "有幾下身體有借力" in words(f(reps=10, on_target=2, steady=3))
+    assert "多數還差一點，沒有關係" in words(f(reps=10, on_target=2, steady=3)) and "有幾下還不太穩，沒有關係" in words(f(reps=10, on_target=2, steady=3))
     assert not any(ch.isdigit() for ch in words(f(reps=26, on_target=22, steady=24, exercises=[{"name": "雙手側舉", "reps": 16}])))
 
 
@@ -242,13 +251,13 @@ def server(monkeypatch):
         monkeypatch.setenv("NOVATERA_VLM_BASE_URL", "http://127.0.0.1:9/v1")
         monkeypatch.setenv("NOVATERA_VLM_FALLBACK_MODELS", fallbacks)
         get_settings.cache_clear()
-        vlm.forget()
+        vlm.forget(everything=True)
         fake = FakeServer(models)
         monkeypatch.setattr(vlm.httpx, "Client", fake.client())
         return fake
 
     yield make
-    vlm.forget()
+    vlm.forget(everything=True)
     get_settings.cache_clear()
 
 
@@ -283,6 +292,12 @@ def test_another_model_already_installed_takes_over_and_the_status_says_so(api, 
     n = len(fake.calls)
     api.post(f"{V}/home/coach/warmup")
     assert len(fake.calls) == n
+    # When the check does come round again, the model already found to only think is not loaded and asked again:
+    # the one that answers is asked, and nothing else.
+    vlm.forget()
+    again = api.post(f"{V}/home/coach/warmup").json()
+    assert again["model"] == "good-vlm" and again["note"] == warm["note"]
+    assert [m for _, _, m in fake.calls[n:] if m] == ["good-vlm"]
 
 
 def test_a_fallback_that_is_not_installed_is_never_fetched(api, server):

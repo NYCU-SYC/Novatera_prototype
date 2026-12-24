@@ -273,12 +273,16 @@ SUMMARY_SYSTEM = (
     "3. 只能提到「今天的紀錄」裡出現的動作名稱。\n"
     "4. 不比較別人，不批評，不說退步；不提疾病、疼痛、治療；不要求下次多做、加快或用力。\n"
     "5. 不要稱呼名字，不要用驚嘆號。\n"
+    "6. 紀錄裡做得好的地方可以稱讚；還不夠好的地方不要稱讚、也不要批評，可以說慢慢來、不用急。\n"
     "只輸出一個 JSON 物件，不要其他文字：{\"text\": \"一句話\"}"
 )
 # A closing line must not turn into a prescription for next time.
 # Nor mention pain, illness or treatment, or praise pushing through.
 SUMMARY_BANNED = [*ELDER_BANNED, "下次要", "明天要", "每天要", "應該", "建議你", "建議您", "增加", "加到", "挑戰",
-                  "痛", "疼", "酸", "麻", "暈", "喘", "傷", "病", "藥", "診", "醫", "治療", "忍", "撐", "堅持", "用力", "努力一點", "不要停"]
+                  "痛", "疼", "酸", "麻", "暈", "喘", "傷", "病", "藥", "診", "醫", "治療", "忍", "撐", "堅持", "用力", "努力一點", "不要停",
+                  # Leaning or shrugging to get there is what the exercise is trying to avoid. A real model, told that a few
+                  # repetitions "borrowed strength", wrote "身體借力也很好": it must never be praised, so it is never mentioned.
+                  "借力", "代償", "聳肩", "歪"]
 # The numbers are the device's own, shown above the sentence. The model's sentence carries none, so it cannot
 # attach the right number to the wrong thing ("5 下到位" when 5 were done and 3 were on target).
 _ANY_COUNT = re.compile(r"\d|[二兩三四五六七八九十百千]+\s*(?:下|次|組|分鐘|個動作|度|天|週|秒)|一(?:組|分鐘|個動作|度|秒)")
@@ -292,7 +296,7 @@ def _picture_in_words(f: SummaryFacts) -> str:
     on, steady = f.on_target / reps, f.steady / reps
     names = [str(e.get("name")) for e in f.exercises if e.get("name")]
     reach = "每一下都到位" if f.on_target >= f.reps else "大多有到位" if on >= 0.75 else "大約一半到位" if on >= 0.4 else "多數還差一點，沒有關係"
-    hold = "姿勢都很穩" if f.steady >= f.reps else "姿勢大多很穩" if steady >= 0.75 else "有幾下身體有借力"
+    hold = "姿勢都很穩" if f.steady >= f.reps else "姿勢大多很穩" if steady >= 0.75 else "有幾下還不太穩，沒有關係"
     return "今天的紀錄：\n" + (f"做的動作：{'、'.join(names)}\n" if names else "") + f"動作幅度：{reach}\n姿勢：{hold}"
 
 
@@ -338,6 +342,12 @@ def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
         problems.append("說每一下都到位，和紀錄不符")
     if f.steady < f.reps and _ALL_STEADY.search(line):
         problems.append("說每一下都很穩，和紀錄不符")
+    # Praise has to be for something the record shows. "Steady" when a quarter or more were not, or "on target"
+    # when most were not, is praise for what did not happen.
+    if f.steady / max(1, f.reps) < 0.75 and "穩" in line:
+        problems.append("說姿勢很穩，和紀錄不符")
+    if f.on_target / max(1, f.reps) < 0.4 and re.search(r"到位|標準|完美", line):
+        problems.append("說動作到位，和紀錄不符")
     if problems:
         return {"text": None, "reason": "failedCheck", "problems": problems, "ms": ms, "model": model}
     return {"text": line, "reason": None, "ms": ms, "model": model}

@@ -34,6 +34,9 @@ PROBE_TOKENS = 64
 PROBE_TIMEOUT_S = 40.0  # the first call also loads the model into memory
 GOOD_FOR_S = 600.0
 BAD_FOR_S = 45.0
+# A model found to spend its budget on reasoning is not asked again for this long. Asking means loading it into
+# memory first, which on a laptop takes seconds every time the check comes round, all to learn the same thing.
+UNUSABLE_FOR_S = 6 * 3600.0
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class Verdict:
 
 _lock = threading.Lock()
 _cached: tuple[float, str, Verdict] | None = None
+_unusable: dict[tuple[str, str], tuple[float, str]] = {}  # (base, model) -> (when, "thinking" | "silent")
 
 
 def configured() -> tuple[str, str] | None:
@@ -116,7 +120,15 @@ def _decide() -> Verdict:
     if not found:
         return Verdict(None, unavailable_reason() or "AI 教練目前不能使用", None)
     base, model = found
-    state, ms = probe(base, model)
+    seen = _unusable.get((base, model))
+    if seen and time.monotonic() - seen[0] < UNUSABLE_FOR_S:
+        state, ms = seen[1], 0
+    else:
+        state, ms = probe(base, model)
+        if state in ("thinking", "silent"):
+            _unusable[(base, model)] = (time.monotonic(), state)
+        else:
+            _unusable.pop((base, model), None)
     if state == "ok":
         return Verdict(Choice(base, model, model, None, ms), None, None)
     if state == "down":
@@ -158,8 +170,10 @@ def known() -> Verdict | None:
         return _cached[2] if _cached and _cached[1] == key else None
 
 
-def forget() -> None:
-    """Drops the cached check (a call just failed, or a test wants a clean start)."""
+def forget(everything: bool = False) -> None:
+    """Drops the cached check (a call just failed). `everything` also drops what is known about unusable models (tests)."""
     global _cached
     with _lock:
         _cached = None
+        if everything:
+            _unusable.clear()

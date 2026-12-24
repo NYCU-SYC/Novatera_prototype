@@ -31,6 +31,8 @@ export type ExerciseId =
 
 export type CameraView = 'front' | 'side' | 'frontNear'
 
+export type BodyRegion = 'shoulder' | 'elbow' | 'hand' | 'trunk' | 'hip' | 'knee'
+
 export type MetricId =
   | 'armElevation'
   | 'reachHeight'
@@ -99,6 +101,8 @@ export interface ExerciseDef {
   /** Single-camera reliability of the main measure, from PRD 9.7. Shown with every chart. */
   reliability: '高' | '中' | '低'
   lifeMeaning: string
+  /** Body regions the exercise loads; used to leave it out when the person reports pain there. */
+  regions: readonly BodyRegion[]
   /** Needs the therapist's standing permit and a staff member present. */
   standingPermit: boolean
   speech: ExerciseSpeech
@@ -134,6 +138,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '穿衣、梳頭',
+    regions: ['shoulder'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練把手打開。', '穿衣服、梳頭會用到。'],
@@ -163,6 +168,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '梳頭、洗頭',
+    regions: ['shoulder', 'elbow'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練把手舉到頭上。', '梳頭、洗頭會用到。'],
@@ -189,6 +195,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '穿衣、洗澡',
+    regions: ['shoulder', 'elbow'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練手伸到另一邊。', '穿衣服、洗澡會用到。'],
@@ -215,6 +222,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '撿東西、坐姿平衡',
+    regions: ['trunk'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練身體往旁邊彎。', '撿東西時會用到。'],
@@ -241,10 +249,11 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: false,
     reliability: '中',
     lifeMeaning: '轉身拿東西',
+    regions: ['trunk'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練轉身。', '轉身拿東西會用到。'],
-      start: '坐正，雙手抱在胸前。',
+      start: '坐正，雙手放在大腿上。',
       steps: ['上半身慢慢轉向旁邊。', '停一下。', '慢慢轉回來。'],
     },
   },
@@ -267,6 +276,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '高',
     lifeMeaning: '行走、上下樓梯',
+    regions: ['hip', 'knee'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練把腳抬起來。', '走路、上樓梯會用到。'],
@@ -293,6 +303,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: false,
     reliability: '中',
     lifeMeaning: '抓握',
+    regions: ['hand'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練手指張開。', '拿東西會用到。'],
@@ -322,6 +333,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '拿高處的物品',
+    regions: ['shoulder'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練把手舉高。', '拿櫃子上的東西會用到。'],
@@ -348,6 +360,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '低',
     lifeMeaning: '進食',
+    regions: ['elbow'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練手肘彎起來。', '吃飯時會用到。'],
@@ -374,6 +387,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '拿桌上的物品',
+    regions: ['shoulder', 'elbow', 'trunk'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練把手伸出去。', '拿桌上的東西會用到。'],
@@ -400,6 +414,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '站起、行走',
+    regions: ['knee'],
     standingPermit: false,
     speech: {
       purpose: ['這個動作練大腿的力氣。', '站起來、走路會用到。'],
@@ -426,6 +441,7 @@ export const EXERCISES: readonly ExerciseDef[] = [
     judged: true,
     reliability: '中',
     lifeMeaning: '起身、如廁',
+    regions: ['hip', 'knee', 'trunk'],
     standingPermit: true,
     speech: {
       purpose: ['這個動作練站起來。', '起身、上廁所會用到。'],

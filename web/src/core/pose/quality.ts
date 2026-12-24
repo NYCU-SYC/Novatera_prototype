@@ -73,22 +73,30 @@ export class QualityGate {
     if (frame.landmarks.length === 0) return bad('nobody', null)
     if (frame.people > 1) return bad('severalPeople', 'askOthersToLeave')
 
+    // Body size first. Sitting too close pushes hands and hips out of the
+    // picture and drags confidence down, so those would otherwise mask the
+    // real cause, which has one clear fix.
+    if (!this.options.sideView) {
+      const ls = pt(frame, LM.leftShoulder)
+      const rs = pt(frame, LM.rightShoulder)
+      if (ls && rs) {
+        const width = dist(ls, rs)
+        if (width > this.options.maxShoulderWidth) return bad('tooClose', 'moveBack')
+        if (width < this.options.minShoulderWidth) return bad('tooFar', 'moveCloser')
+      }
+    }
+
     const minVis = this.params['quality.minVisibility']
     let lowConfidence = false
-    let minX = 1
-    let maxX = 0
     for (const name of this.options.required) {
       const lm = frame.landmarks[LM[name]]
       if (!lm) return bad('lowConfidence', null)
-      minX = Math.min(minX, lm.x)
-      maxX = Math.max(maxX, lm.x)
       const inside = lm.x > -EDGE_MARGIN && lm.x < 1 + EDGE_MARGIN && lm.y > -EDGE_MARGIN && lm.y < 1 + EDGE_MARGIN
       if (!inside) {
-        // Tell the person which way to move. Raising the arms pushes points out
-        // of the top; the fix for that, too, is to sit further back.
         // Hints are in the person's own left and right. Facing the camera, the
         // person's left is the image's right, so a point lost off the image's
-        // left edge means "move to your left".
+        // left edge means "move to your left". Points lost off the top or
+        // bottom are fixed by sitting further back.
         if (lm.x <= -EDGE_MARGIN) return bad('outOfFrame', 'moveLeft')
         if (lm.x >= 1 + EDGE_MARGIN) return bad('outOfFrame', 'moveRight')
         return bad('outOfFrame', 'moveBack')
@@ -97,12 +105,6 @@ export class QualityGate {
     }
 
     const t = torso(frame)
-    if (!this.options.sideView && t) {
-      // Body-size check runs before the confidence verdict because being too
-      // close is the usual cause of low confidence, and it has a clear fix.
-      if (t.shoulderWidth > this.options.maxShoulderWidth) return bad('tooClose', 'moveBack')
-      if (t.shoulderWidth < this.options.minShoulderWidth) return bad('tooFar', 'moveCloser')
-    }
     if (lowConfidence) return bad('lowConfidence', this.options.sideView ? null : 'faceCamera')
 
     if (!this.options.sideView) {

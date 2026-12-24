@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
  * to load them is the clearly labelled replay harness.
  */
 const SRC = join(__dirname, '..', '..')
-const ALLOWED = new Set(['perception/replaySource.ts'])
+const ALLOWED = new Set(['perception/replaySource.ts', 'core/session/harness.ts'])
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

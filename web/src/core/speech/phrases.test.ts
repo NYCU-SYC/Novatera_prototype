@@ -33,7 +33,7 @@ describe('the phrase library keeps the house rules', () => {
 
 describe('rendering', () => {
   it('fills the name and the count', () => {
-    expect(renderPhrase('checkin.greet', { length: 'standard', addressAs: '陳阿嬤' })).toBe('陳阿嬤，您好。')
+    expect(renderPhrase('checkin.greet.morning', { length: 'standard', addressAs: '陳阿嬤' })).toBe('陳阿嬤，早安。')
     expect(renderPhrase('praise.setDone', { length: 'standard', addressAs: '' }, { n: 8 })).toBe('8 下都做完了。')
   })
   it('uses the short wording when asked and falls back when there is none', () => {

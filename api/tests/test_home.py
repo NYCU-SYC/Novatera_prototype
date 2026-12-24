@@ -322,3 +322,22 @@ def test_a_server_that_is_not_running_is_reported_as_such(api, server):
     fake.down = False
     vlm.forget()
     assert api.post(f"{V}/home/coach/warmup").json()["ok"] is True
+
+
+def test_in_production_the_home_coach_stays_closed_until_it_is_opened_on_purpose(monkeypatch, api, model):
+    monkeypatch.setenv("NOVATERA_ENV", "production")
+    monkeypatch.setenv("NOVATERA_SECRET_KEY", "k" * 48)
+    get_settings.cache_clear()
+    try:
+        for call in (lambda: api.get(f"{V}/home/coach"), lambda: api.post(f"{V}/home/coach/warmup"), lambda: look(api, "rep"),
+                     lambda: api.post(f"{V}/home/summary", json={"facts": {"reps": 5}})):
+            r = call()
+            assert r.status_code == 403 and "沒有開放" in r.json()["detail"]
+        assert model.sent == []
+        monkeypatch.setenv("NOVATERA_HOME_COACH_IN_PRODUCTION", "true")
+        get_settings.cache_clear()
+        assert api.get(f"{V}/home/coach").status_code == 200
+    finally:
+        monkeypatch.delenv("NOVATERA_ENV")
+        monkeypatch.delenv("NOVATERA_HOME_COACH_IN_PRODUCTION", raising=False)
+        get_settings.cache_clear()

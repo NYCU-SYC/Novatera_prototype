@@ -42,6 +42,9 @@ _JSON = re.compile(r"\{.*\}", re.S)
 def local_peer(request: Request) -> str:
     """A dependency, so that a caller from outside is turned away before anything it sent is even read."""
     host = request.client.host if request.client else None
+    s = get_settings()
+    if s.is_production and not s.home_coach_in_production:
+        raise HTTPException(403, "這個環境沒有開放居家版的 AI 教練")
     if not is_local_peer(host):
         raise HTTPException(403, "AI 教練只在同一台電腦或同一個區域網路內使用，影像不會傳到外面")
     return host or "local"

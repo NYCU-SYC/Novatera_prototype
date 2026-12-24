@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     # spends its whole budget reasoning). Only ones already installed on the same local server are used; nothing
     # is ever downloaded. Empty turns this off.
     vlm_fallback_models: str = "qwen3-vl:4b-instruct"
+    # The home version's AI coach takes no sign-in: it trusts that the caller is on this machine or this private
+    # network, going by the address the request came from. Behind a reverse proxy that is only true when the
+    # server is shown the real address. So in production these endpoints stay closed until this is set on purpose.
+    home_coach_in_production: bool = False
 
     pose_series_retention_days: int = 90
     family_remember_days: int = 30

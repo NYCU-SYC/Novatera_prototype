@@ -12,3 +12,4 @@ web/test-results/
 web/playwright-report/
 *.tsbuildinfo
 .DS_Store
+web/public/mediapipe/

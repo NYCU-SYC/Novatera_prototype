@@ -100,6 +100,13 @@ export class SpeechQueue {
     for (const line of lines) this.say(line)
   }
 
+  /** Takes a finished line off the screen at once. Used when the stage changes, so one screen's last words do not sit on the next. */
+  dropLingeringCaption(): void {
+    if (this.current) return
+    this.captionUntil = 0
+    this.emit()
+  }
+
   /** Drops what is waiting and, unless told to let it finish, what is being said. Used when the stage changes. */
   clear(opts: { interrupt?: boolean } = {}): void {
     this.queue = []

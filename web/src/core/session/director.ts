@@ -581,6 +581,7 @@ export class SessionDirector {
     }
     this.stage = stage
     this.stageAt = t
+    this.deps.speech.dropLingeringCaption()
     this.prompt = null
     this.question = null
     this.handProgress = 0

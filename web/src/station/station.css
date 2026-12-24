@@ -1,0 +1,568 @@
+/*
+ * The elder's station.
+ *
+ * Everything is sized in --u, one percent of the stage height, because the
+ * rules for reading at 2 to 3 metres are written as fractions of the screen:
+ * the main instruction at least 10% tall, the count at least 25%, supporting
+ * text at least 5%. The stage keeps a 16:9 shape and scales to fit whatever
+ * window it is given.
+ */
+.st-root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-ink-950);
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+.st-stage {
+  --u: calc(min(100vh, 100vw * 9 / 16) / 100);
+  --st-bg: var(--color-paper);
+  --st-surface: #ffffff;
+  --st-text: var(--color-ink-800);
+  --st-muted: var(--color-ink-600);
+  --st-line: var(--color-ink-200);
+  --st-soft: var(--color-mist);
+  --st-good: var(--color-leaf-600);
+  --st-good-strong: var(--color-leaf-700);
+  --st-adjust: var(--color-persimmon-500);
+  --st-adjust-strong: var(--color-persimmon-700);
+  --st-unclear: var(--color-fog-500);
+  --st-stop: var(--color-vermilion-600);
+  position: relative;
+  width: calc(var(--u) * 177.78);
+  height: calc(var(--u) * 100);
+  background: var(--st-bg);
+  color: var(--st-text);
+  font-weight: 600;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: calc(var(--u) * 9) minmax(0, 1fr) calc(var(--u) * 11) auto;
+}
+
+.st-stage[data-contrast='high'] {
+  --st-bg: #ffffff;
+  --st-text: var(--color-ink-950);
+  --st-muted: var(--color-ink-800);
+  --st-line: var(--color-ink-500);
+  --st-soft: #ffffff;
+  font-weight: 700;
+}
+
+.st-stage[data-theme='dark'] {
+  --st-bg: var(--color-ink-900);
+  --st-surface: var(--color-ink-800);
+  --st-text: #f3f8f4;
+  --st-muted: var(--color-ink-200);
+  --st-line: var(--color-ink-600);
+  --st-soft: var(--color-ink-800);
+  --st-good: var(--color-leaf-300);
+  --st-good-strong: var(--color-leaf-300);
+  --st-adjust: #f0a04b;
+  --st-adjust-strong: #f6c08a;
+}
+
+/* Type: sizes are font sizes chosen so the glyph height meets the rule. */
+.st-name {
+  font-size: calc(var(--u) * 16);
+  line-height: 1.1;
+  font-weight: 750;
+}
+.st-command {
+  font-size: calc(var(--u) * 11);
+  line-height: 1.22;
+  font-weight: 700;
+}
+.st-aux {
+  font-size: calc(var(--u) * 5.5);
+  line-height: 1.3;
+}
+.st-muted {
+  color: var(--st-muted);
+}
+.st-count {
+  font-size: calc(var(--u) * 38);
+  line-height: 0.78;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Top bar: where am I, and the standing promise about video. */
+.st-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 4);
+  border-bottom: calc(var(--u) * 0.25) solid var(--st-line);
+  white-space: nowrap;
+}
+.st-top-left {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 3);
+  min-width: 0;
+}
+.st-trust {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  color: var(--st-muted);
+}
+.st-icon {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  stroke-width: 2.4;
+}
+
+.st-main {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  padding: calc(var(--u) * 3) calc(var(--u) * 4);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Bottom strip: the way out, always in the same place. */
+.st-exits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 3);
+  padding: 0 calc(var(--u) * 4);
+  border-top: calc(var(--u) * 0.25) solid var(--st-line);
+  white-space: nowrap;
+}
+.st-exit-group {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2.5);
+}
+.st-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.4);
+  padding: calc(var(--u) * 0.35) calc(var(--u) * 2.2);
+  border-radius: calc(var(--u) * 1.6);
+  border: calc(var(--u) * 0.35) solid var(--st-line);
+  background: var(--st-surface);
+  color: var(--st-text);
+  font-family: inherit;
+  font-weight: inherit;
+}
+.st-exit[data-kind='pain'] {
+  border-color: var(--st-stop);
+}
+.st-exit-dot {
+  width: calc(var(--u) * 3.2);
+  height: calc(var(--u) * 3.2);
+  border-radius: 50%;
+  background: var(--st-text);
+  box-shadow: inset 0 calc(var(--u) * -0.5) 0 rgb(0 0 0 / 0.18);
+}
+.st-exit[data-kind='rest'] .st-exit-dot {
+  background: var(--st-good);
+}
+.st-exit[data-kind='pain'] .st-exit-dot {
+  background: var(--st-stop);
+}
+button.st-exit {
+  cursor: pointer;
+}
+
+/* Layouts for the main area. */
+.st-center {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.st-stack {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--u) * 3);
+}
+.st-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 4);
+  align-items: center;
+}
+
+/* Training: demonstration on the left, yourself on the right, count and caption below. */
+.st-train {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) calc(var(--u) * 30);
+  gap: calc(var(--u) * 2.5);
+}
+.st-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 3);
+  min-height: 0;
+}
+.st-panel {
+  position: relative;
+  border-radius: calc(var(--u) * 2.2);
+  background: var(--st-soft);
+  overflow: hidden;
+  min-height: 0;
+}
+.st-panel-tag {
+  position: absolute;
+  top: calc(var(--u) * 1.5);
+  left: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 0.2) calc(var(--u) * 1.6);
+  border-radius: calc(var(--u) * 1.2);
+  background: var(--st-surface);
+  color: var(--st-text);
+  font-size: calc(var(--u) * 4.2);
+  line-height: 1.35;
+  z-index: 2;
+}
+.st-self {
+  border: calc(var(--u) * 1.1) solid var(--st-line);
+  transition: border-color 160ms var(--ease-soft);
+  background: var(--color-ink-900);
+}
+.st-self[data-tone='good'] {
+  border-color: var(--st-good);
+}
+.st-self[data-tone='adjust'] {
+  border-color: var(--st-adjust);
+}
+.st-self[data-tone='unclear'] {
+  border-color: var(--st-unclear);
+}
+.st-self[data-tone='stop'] {
+  border-color: var(--st-stop);
+}
+.st-self video,
+.st-self canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.st-self[data-mirror='true'] video,
+.st-self[data-mirror='true'] canvas {
+  transform: scaleX(-1);
+}
+.st-self[data-tone='unclear'] video {
+  filter: grayscale(1) brightness(0.8);
+}
+.st-state {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--u) * 1.6);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 2.4);
+  border-radius: calc(var(--u) * 1.6);
+  font-size: calc(var(--u) * 5.5);
+  line-height: 1.3;
+  color: #ffffff;
+  white-space: nowrap;
+  z-index: 3;
+}
+.st-state[data-tone='good'] {
+  background: var(--color-leaf-700);
+}
+.st-state[data-tone='adjust'] {
+  background: var(--color-persimmon-700);
+}
+.st-state[data-tone='unclear'] {
+  background: var(--color-fog-600);
+}
+
+.st-bottom {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: calc(var(--u) * 5);
+  align-items: center;
+  min-height: 0;
+}
+.st-countbox {
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--u) * 2);
+  padding-top: calc(var(--u) * 2);
+}
+.st-countbox[data-bump='true'] .st-count {
+  animation: st-bump 420ms var(--ease-soft);
+}
+.st-of {
+  font-size: calc(var(--u) * 9);
+  line-height: 1;
+  color: var(--st-muted);
+  padding-bottom: calc(var(--u) * 1);
+  white-space: nowrap;
+}
+@keyframes st-bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Captions: every spoken line, in the same place. */
+.st-caption {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--u) * 14);
+  text-wrap: balance;
+}
+.st-caption-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 1.5);
+  min-height: calc(var(--u) * 8.5);
+  padding: 0 calc(var(--u) * 3);
+  border-radius: calc(var(--u) * 1.8);
+  border: calc(var(--u) * 0.3) dashed var(--st-line);
+  color: var(--st-text);
+  max-width: 100%;
+}
+.st-caption-inline:empty {
+  visibility: hidden;
+}
+
+/* The raise-your-hand ring. */
+.st-ring {
+  position: relative;
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 30);
+  flex: none;
+}
+.st-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.st-ring-track {
+  fill: none;
+  stroke: var(--st-line);
+}
+.st-ring-fill {
+  fill: none;
+  stroke: var(--st-good);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 90ms linear;
+}
+.st-ring-inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--st-text);
+}
+.st-ring-inner svg {
+  width: 42%;
+  height: 42%;
+  transform: none;
+  stroke-width: 1.8;
+}
+.st-ring[data-active='true'] .st-ring-inner {
+  color: var(--st-good-strong);
+}
+
+/* Cards that state one fact each. */
+.st-card {
+  background: var(--st-surface);
+  border: calc(var(--u) * 0.3) solid var(--st-line);
+  border-radius: calc(var(--u) * 2.2);
+  padding: calc(var(--u) * 2.6) calc(var(--u) * 3.2);
+  text-align: left;
+}
+.st-card[data-active='true'] {
+  border-color: var(--st-good);
+  border-width: calc(var(--u) * 0.7);
+}
+.st-card[data-dim='true'] {
+  opacity: 0.45;
+}
+.st-check {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.4);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 2.4);
+  border-radius: calc(var(--u) * 1.6);
+  border: calc(var(--u) * 0.3) solid var(--st-line);
+  background: var(--st-surface);
+  white-space: nowrap;
+}
+.st-check[data-state='ok'] {
+  border-color: var(--st-good);
+  color: var(--st-good-strong);
+}
+.st-check[data-state='fail'] {
+  border-color: var(--st-adjust);
+  color: var(--st-adjust-strong);
+}
+
+/* Start lights: "ready, go" without numbers. */
+.st-lights {
+  display: flex;
+  gap: calc(var(--u) * 2.5);
+}
+.st-light {
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 7);
+  border-radius: 50%;
+  border: calc(var(--u) * 0.5) solid var(--st-line);
+  background: transparent;
+  transition: background 200ms var(--ease-soft), border-color 200ms var(--ease-soft);
+}
+.st-light[data-on='true'] {
+  background: var(--st-good);
+  border-color: var(--st-good);
+}
+
+/* Breathing circle: a rhythm to follow, never a countdown. */
+.st-breath {
+  width: calc(var(--u) * 26);
+  height: calc(var(--u) * 26);
+  border-radius: 50%;
+  background: var(--color-leaf-100);
+  border: calc(var(--u) * 0.6) solid var(--st-good);
+  display: grid;
+  place-items: center;
+  animation: st-breathe 10s ease-in-out infinite;
+  color: var(--color-leaf-800);
+}
+@keyframes st-breathe {
+  0% {
+    transform: scale(0.72);
+  }
+  40% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(0.72);
+  }
+}
+
+/* Progress steps (first-use walkthrough, week stamps). */
+.st-steps {
+  display: flex;
+  gap: calc(var(--u) * 2.5);
+  justify-content: center;
+}
+.st-step {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 2.4);
+  border-radius: calc(var(--u) * 1.6);
+  border: calc(var(--u) * 0.3) solid var(--st-line);
+  color: var(--st-muted);
+  white-space: nowrap;
+}
+.st-step[data-state='done'] {
+  border-color: var(--st-good);
+  color: var(--st-good-strong);
+}
+.st-step[data-state='now'] {
+  border-color: var(--st-text);
+  color: var(--st-text);
+  border-width: calc(var(--u) * 0.6);
+}
+.st-stamps {
+  display: flex;
+  gap: calc(var(--u) * 1.6);
+  align-items: center;
+}
+.st-stamp {
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8);
+  border-radius: 50%;
+  border: calc(var(--u) * 0.3) solid var(--st-line);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--u) * 4.4);
+  color: var(--st-muted);
+}
+.st-stamp[data-done='true'] {
+  background: var(--color-leaf-700);
+  border-color: var(--color-leaf-700);
+  color: #ffffff;
+}
+
+/* Stop screen. The only place red appears. */
+.st-stage[data-stop='true'] {
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.6) var(--st-stop);
+}
+.st-stop-title {
+  color: var(--st-stop);
+}
+
+/* Photo on the check-in screen. */
+.st-photo {
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--st-soft);
+  border: calc(var(--u) * 0.5) solid var(--st-line);
+  display: grid;
+  place-items: center;
+  color: var(--st-muted);
+  font-size: calc(var(--u) * 16);
+  font-weight: 750;
+  flex: none;
+}
+
+/*
+ * System strip. A thin line at the very bottom for staff: demonstration mode,
+ * replay mode, which voice is in use. It is small on purpose, so an elder's
+ * eye is not drawn to it, and it is absent when there is nothing to say.
+ */
+.st-system {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 3);
+  height: calc(var(--u) * 3.4);
+  padding: 0 calc(var(--u) * 4);
+  background: var(--color-ink-800);
+  color: #ffffff;
+  font-size: calc(var(--u) * 2.1);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.st-system b {
+  padding: 0 calc(var(--u) * 1);
+  border-radius: calc(var(--u) * 0.5);
+  background: #ffffff;
+  color: var(--color-ink-800);
+  font-weight: 750;
+}
+
+/* Demo figure */
+.st-figure {
+  width: 100%;
+  height: 100%;
+}
+
+/* Table mode: a tablet at arm's length. The same flow, stacked, with real buttons. */
+.st-stage[data-distance='table'] .st-exit {
+  min-height: calc(var(--u) * 7.5);
+  min-width: calc(var(--u) * 26);
+  justify-content: center;
+  border-width: calc(var(--u) * 0.4);
+}

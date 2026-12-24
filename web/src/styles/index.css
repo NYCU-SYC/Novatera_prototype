@@ -1,0 +1,188 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/noto-sans-tc/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+
+/*
+ * NOVATERA design tokens.
+ *
+ * The palette comes from the brand: ink teal and leaf green on a paper white.
+ * Three more colours carry state and nothing else: persimmon for "adjust",
+ * vermilion for "stop", fog for "cannot see". Colour is never the only signal;
+ * every state also has an icon and words.
+ *
+ * Tailwind's stock colours are switched off so that nothing outside this
+ * palette can be used by accident.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-ink-950: #071a20;
+  --color-ink-900: #0b1f2a;
+  --color-ink-800: #0f2e36;
+  --color-ink-700: #1b4650;
+  --color-ink-600: #355c66;
+  --color-ink-500: #51737c;
+  --color-ink-400: #7d9aa1;
+  --color-ink-300: #a9bfc4;
+  --color-ink-200: #d0dde0;
+  --color-ink-100: #e6eef0;
+  --color-ink-50: #f2f6f7;
+
+  --color-leaf-800: #0f4a2d;
+  --color-leaf-700: #17643e;
+  --color-leaf-600: #1e7f4f;
+  --color-leaf-500: #2e9e5b;
+  --color-leaf-300: #8fd3a8;
+  --color-leaf-100: #dcf2e3;
+  --color-leaf-50: #eef8f1;
+
+  --color-paper: #fbfaf7;
+  --color-mist: #f1f6f2;
+
+  --color-persimmon-700: #8f4406;
+  --color-persimmon-600: #b95e0a;
+  --color-persimmon-500: #d9730d;
+  --color-persimmon-100: #fbe6cc;
+  --color-persimmon-50: #fdf4e7;
+
+  --color-vermilion-700: #9b1c12;
+  --color-vermilion-600: #c8321f;
+  --color-vermilion-100: #fad9d4;
+  --color-vermilion-50: #fdefed;
+
+  --color-fog-600: #5f6b70;
+  --color-fog-500: #8a9499;
+  --color-fog-200: #d5dadc;
+  --color-fog-100: #eceff0;
+
+  --font-sans:
+    'Atkinson Hyperlegible Next Variable', 'Noto Sans TC Variable', 'PingFang TC', 'Microsoft JhengHei', system-ui,
+    sans-serif;
+
+  /* One type scale for the hand-held and desktop surfaces. The station has its own, tied to screen height. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 1.18;
+  --text-4xl: 3.25rem;
+  --text-4xl--line-height: 1.08;
+
+  /* Radius follows hierarchy: controls, containers, sheets. Full-bleed panels have none. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-raise: 0 1px 2px rgb(15 46 54 / 0.06), 0 3px 10px rgb(15 46 54 / 0.05);
+  --shadow-overlay: 0 2px 6px rgb(7 26 32 / 0.08), 0 18px 48px rgb(7 26 32 / 0.18);
+
+  --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-weight: 450;
+    color: var(--color-ink-800);
+    background: var(--color-paper);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'palt' 0;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 650;
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+
+  /* Numbers that sit in columns or change in place should not jiggle. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-leaf-500);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  button,
+  [role='button'],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: var(--color-leaf-100);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@keyframes nv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nv-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nv-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nv-pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

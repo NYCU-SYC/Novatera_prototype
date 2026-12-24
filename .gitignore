@@ -16,3 +16,4 @@ web/public/mediapipe/
 web/public/models/*.part
 *.egg-info/
 .logs/
+.pgdata/

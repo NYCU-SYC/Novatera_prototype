@@ -3,8 +3,11 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$here"
-trap 'kill 0' EXIT
+. scripts/_env.sh
 mkdir -p .logs
+# 專案自己的資料庫（如果設定時建立過）跟著一起開、一起關。
+if [ -f .pgdata/PG_VERSION ]; then bash scripts/local-db.sh start >/dev/null; fi
+trap 'bash scripts/local-db.sh stop; kill 0' EXIT
 # 兩邊的輸出同時顯示在這裡並寫進 .logs/，方便事後查看。
 (cd api && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload 2>&1 | tee ../.logs/api.log) &
 (cd web && npm run dev -- --host 127.0.0.1 --port 5173 2>&1 | tee ../.logs/web.log) &

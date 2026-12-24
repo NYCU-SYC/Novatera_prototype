@@ -6,16 +6,10 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$here"
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "找不到 $1：$2" >&2; exit 1; }; }
-need node "請安裝 Node 22 以上（https://nodejs.org 或 nvm install 22）"
-# macOS 內建的 python3 可能是 3.9。依序找一個 3.11 以上的。
-PY=""
-for cand in python3.13 python3.12 python3.11 python3; do
-  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then PY="$cand"; break; fi
-done
+. scripts/_env.sh
+node_ok || { echo "需要 Node 20.19 以上或 22.12 以上（目前：$(node -v 2>/dev/null || echo 沒有安裝)）。請安裝，例如：nvm install 22" >&2; exit 1; }
 [ -n "$PY" ] || { echo "找不到 Python 3.11 以上（python3 是 $(python3 --version 2>&1)）。請安裝，例如：brew install python@3.12" >&2; exit 1; }
-echo "使用 $PY（$($PY --version)）"
-node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || { echo "Node 版本太舊，需要 22 以上（目前 $(node -v)）" >&2; exit 1; }
+echo "使用 Node $(node -v)、$($PY --version)"
 
 [ -f .env ] || { cp .env.example .env; echo "已建立 .env（開發用預設值）。"; }
 
@@ -31,18 +25,38 @@ echo "== 姿勢模型 =="
 bash scripts/fetch-models.sh || echo "模型沒有下載成功。其餘設定會繼續；之後請再執行一次 bash scripts/fetch-models.sh。訓練站需要這個檔案才能開始待機。"
 
 echo "== 資料庫 =="
-if (cd api && .venv/bin/python -c "from app.db import engine; engine().connect().close()") 2>/dev/null; then
-  (cd api && .venv/bin/alembic upgrade head)
-  (cd api && .venv/bin/python -m app.seed)
-else
-  cat <<'MSG'
-連不上 PostgreSQL。請擇一啟動資料庫後，再執行一次這個指令：
-  A. 有 Docker Desktop： docker compose up -d db
-  B. 用 Homebrew：        brew install postgresql@16 && brew services start postgresql@16
-                          createuser -s novatera 2>/dev/null; psql postgres -c "ALTER USER novatera PASSWORD 'novatera_dev'"
-                          createdb -O novatera novatera; createdb -O novatera novatera_test
-MSG
-  exit 1
+db_ok() { (cd api && .venv/bin/python -c "from app.db import engine; engine().connect().close()") 2>/dev/null; }
+if ! db_ok; then
+  echo ".env 裡的資料庫連不上，改用專案自己的 PostgreSQL（資料在 .pgdata/，5433 埠，不註冊系統服務）。"
+  if ! bash scripts/local-db.sh bin >/dev/null 2>&1; then
+    if command -v brew >/dev/null 2>&1; then
+      printf '這台電腦沒有 PostgreSQL。要用 Homebrew 安裝 postgresql@16 嗎？只安裝程式，不會設成開機啟動。[y/N] '
+      read -r ans || ans=""
+      case "$ans" in
+        y|Y|yes|YES) brew install postgresql@16 ;;
+        *) echo "沒有安裝。之後可以自行安裝 PostgreSQL 16（或 Docker：docker compose up -d db），再執行一次這個指令。"; exit 1 ;;
+      esac
+    else
+      echo "這台電腦沒有 PostgreSQL，也沒有 Homebrew。請先安裝其中一種：PostgreSQL 16、Postgres.app，或 Docker Desktop（docker compose up -d db），再執行一次。" >&2
+      exit 1
+    fi
+  fi
+  url="$(bash scripts/local-db.sh start)"
+  # 把 .env 的連線字串換成專案自己的資料庫；原本那一行留作註解。
+  "$PY" - "$url" <<'PYEOF'
+import pathlib, sys
+p = pathlib.Path('.env'); out = []; done = False
+for line in p.read_text(encoding='utf-8').splitlines():
+    if line.startswith('NOVATERA_DATABASE_URL=') and not done:
+        out += ['# ' + line, 'NOVATERA_DATABASE_URL=' + sys.argv[1]]; done = True
+    else:
+        out.append(line)
+if not done: out.append('NOVATERA_DATABASE_URL=' + sys.argv[1])
+p.write_text('\n'.join(out) + '\n', encoding='utf-8')
+PYEOF
+  db_ok || { echo "專案自己的資料庫也連不上，請看 .logs/postgres.log。" >&2; exit 1; }
 fi
+(cd api && .venv/bin/alembic upgrade head)
+(cd api && .venv/bin/python -m app.seed)
 echo
 echo "設定完成。啟動：bash scripts/dev.sh"

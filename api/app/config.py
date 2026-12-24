@@ -4,6 +4,7 @@ Nothing secret has a usable default. The API refuses to start in production
 with the development secret.
 """
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,10 +32,13 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_timeout_s: float = 20.0
 
-    # Image understanding runs on a local model only (llama.cpp server with a small VLM).
-    # The station calls it directly on the local network; the API only stores this address for stations.
+    # Image understanding runs on a local model only: any OpenAI-compatible server on this machine or
+    # the private network (Ollama, llama.cpp). The API refuses an address that is not local, so a camera
+    # picture cannot leave the building by a configuration mistake. scripts/setup-vlm.sh fills these in.
     vlm_base_url: str = ""
     vlm_model: str = ""
+    # A posture reminder that arrives later than this is about a movement that is already over.
+    vlm_timeout_s: float = 8.0
 
     pose_series_retention_days: int = 90
     family_remember_days: int = 30
@@ -52,9 +56,34 @@ class Settings(BaseSettings):
         return self.env == "production"
 
 
+def _env_stamp() -> float:
+    """When the .env file was last changed; 0 when there is none."""
+    stamp = 0.0
+    for name in (".env", "../.env"):
+        try:
+            stamp = max(stamp, Path(name).stat().st_mtime)
+        except OSError:
+            pass
+    return stamp
+
+
 @lru_cache
-def get_settings() -> Settings:
+def _load(stamp: float) -> Settings:  # noqa: ARG001 - the stamp is the cache key
     s = Settings()
     if s.is_production and (s.secret_key == DEV_SECRET or len(s.secret_key) < 32):
         raise RuntimeError("NOVATERA_SECRET_KEY must be set to a random value of at least 32 characters in production")
     return s
+
+
+def get_settings() -> Settings:
+    """The settings, re-read when .env changes.
+
+    A setup script that adds a model's address to .env takes effect on the
+    next request, without restarting the server. Values the process has
+    already acted on (the database connection) are not re-applied.
+    """
+    return _load(_env_stamp())
+
+
+# Tests replace the environment and need the settings rebuilt.
+get_settings.cache_clear = _load.cache_clear  # type: ignore[attr-defined]

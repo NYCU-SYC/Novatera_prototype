@@ -132,7 +132,12 @@ function Standby({ view, runtime }: PageProps) {
  * that a raised hand that "does nothing" has a visible reason.
  */
 function seen(view: StationView): { tone: 'plain' | 'unclear'; label: string | null } {
-  return view.personVisible ? { tone: 'plain', label: null } : { tone: 'unclear', label: '還沒看到您' }
+  if (!view.personVisible) return { tone: 'unclear', label: '還沒看到您' }
+  const b = view.handRaise.expected ? view.handRaise.blocked : null
+  if (!b) return { tone: 'plain', label: null }
+  if (b.reason === 'nobody') return { tone: 'unclear', label: '還沒看到您' }
+  if (b.reason === 'severalPeople') return { tone: 'unclear', label: '旁邊有人，請等一下' }
+  return { tone: 'unclear', label: '還沒看清楚，請坐正' }
 }
 
 /** 長-01. One thing only: is this you? */

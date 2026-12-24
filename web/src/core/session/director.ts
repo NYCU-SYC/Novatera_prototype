@@ -5,7 +5,7 @@ import type { Params } from '../params'
 import { pt, reachLevel, REACH_ORDER, torso } from '../pose/geometry'
 import { NeutralRecorder } from '../pose/neutral'
 import { PoseSmoother } from '../pose/oneEuro'
-import { ClarityTracker, QualityGate, type ClarityStage, type FrameAssessment, type PositionHint, type QualityOptions } from '../pose/quality'
+import { ClarityTracker, QualityGate, type ClarityStage, type FrameAssessment, type PositionHint, type QualityOptions, type QualityReason } from '../pose/quality'
 import { LM, type LandmarkName, type PoseFrame } from '../pose/types'
 import { renderPhrase, type PhraseKey } from '../speech/phrases'
 import type { SpeechPriority, SpeechQueue } from '../speech/queue'
@@ -107,7 +107,16 @@ export interface StationView {
   client: { addressAs: string; photoUrl: string | null; captionSize: 'large' | 'xlarge'; highContrast: boolean; mirror: boolean } | null
   greeting: '早安' | '午安' | '晚安'
   /** Whether a raised hand is the expected answer right now, and how far the ring has filled. */
-  handRaise: { expected: boolean; progress: number }
+  handRaise: {
+    expected: boolean
+    progress: number
+    /**
+     * Why a raised hand cannot be read right now, once that has lasted long
+     * enough to matter. Shown on the person's own picture, so that a ring
+     * that will not fill has a visible reason and one thing to do about it.
+     */
+    blocked: { reason: QualityReason; hint: PositionHint | null } | null
+  }
   followAlong: boolean
   clarity: { stage: ClarityStage; hint: PositionHint | null }
   personVisible: boolean
@@ -200,6 +209,9 @@ const COOLDOWN: readonly FollowSegment[] = [
   { title: '深呼吸', line: '慢慢吸氣，再慢慢吐氣。', figure: 'breathe', ms: 35_000 },
 ]
 
+/** How long a raised hand has to be unreadable before the screen says why. Short blips are not worth a message. */
+const HAND_BLOCK_SHOW_MS = 800
+
 const UPPER_BODY: readonly LandmarkName[] = ['leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftWrist', 'rightWrist', 'leftHip', 'rightHip']
 
 export class SessionDirector {
@@ -230,6 +242,7 @@ export class SessionDirector {
 
   private prompt: Prompt | null = null
   private handProgress = 0
+  private handBlock: { reason: QualityReason; hint: PositionHint | null; since: number } | null = null
   private clarityStage: ClarityStage = 'clear'
   private clarityHint: PositionHint | null = null
   private lastSeenAt: number | null = null
@@ -343,9 +356,9 @@ export class SessionDirector {
     if (frame.landmarks.length > 0) this.lastSeenAt = t
 
     if (this.overlay) {
-      this.frameOverlay(frame, usable)
+      this.frameOverlay(frame, usable, a)
     } else {
-      this.frameHand(frame, usable)
+      this.frameHand(frame, usable, a)
       switch (this.stage) {
         case 'onboarding':
           this.frameOnboarding(frame, usable)
@@ -486,7 +499,11 @@ export class SessionDirector {
         ? { addressAs: c.addressAs, photoUrl: c.photoUrl, captionSize: c.captionSize, highContrast: c.highContrast, mirror: c.mirror }
         : null,
       greeting: hour < 12 ? '早安' : hour < 18 ? '午安' : '晚安',
-      handRaise: { expected: !this.overlay ? Boolean(this.prompt?.onHand) || this.stage === 'plan' : Boolean(this.prompt?.onHand), progress: this.handProgress },
+      handRaise: {
+        expected: !this.overlay ? Boolean(this.prompt?.onHand) || this.stage === 'plan' : Boolean(this.prompt?.onHand),
+        progress: this.handProgress,
+        blocked: this.handBlock && t - this.handBlock.since >= HAND_BLOCK_SHOW_MS ? { reason: this.handBlock.reason, hint: this.handBlock.hint } : null,
+      },
       followAlong: this.followAlong,
       clarity: { stage: this.clarityStage, hint: this.clarityHint },
       personVisible: this.lastSeenAt !== null && t - this.lastSeenAt < 1500,
@@ -652,13 +669,35 @@ export class SessionDirector {
     p.onTimeout()
   }
 
-  private frameHand(frame: PoseFrame, usable: boolean): void {
+  /**
+   * A raised hand needs far less of the body than an exercise does: someone
+   * in view, nobody else beside them, both shoulders, and the hand itself
+   * (which `isHandRaised` checks). The exercise's own requirements do not
+   * apply: at a table the hips and the resting hand are out of the picture,
+   * and that must not stop a person from answering.
+   *
+   * Returns the reason a hand cannot be read, or null when it can.
+   */
+  private handUnreadable(frame: PoseFrame, a: FrameAssessment): { reason: QualityReason; hint: PositionHint | null } | null {
+    if (a.quality === 'good') return null
+    if (a.reason === 'nobody' || a.reason === 'severalPeople') return { reason: a.reason, hint: a.hint }
+    const minVis = this.deps.params['quality.minVisibility']
+    const ls = frame.landmarks[LM.leftShoulder]
+    const rs = frame.landmarks[LM.rightShoulder]
+    if (!ls || !rs || ls.visibility < minVis || rs.visibility < minVis) return { reason: 'lowConfidence', hint: null }
+    return null
+  }
+
+  private frameHand(frame: PoseFrame, _usable: boolean, a: FrameAssessment): void {
     const wantsHand = Boolean(this.prompt?.onHand) || this.stage === 'plan'
     if (!wantsHand) {
       this.handProgress = 0
+      this.handBlock = null
       return
     }
-    const r = this.hand.update(frame, usable)
+    const block = this.handUnreadable(frame, a)
+    this.handBlock = block ? { ...block, since: this.handBlock?.since ?? frame.t } : null
+    const r = this.hand.update(frame, block === null)
     this.handProgress = r.progress
     if (!r.confirmed) return
     this.handProgress = 0
@@ -1673,7 +1712,7 @@ export class SessionDirector {
     })
   }
 
-  private frameOverlay(frame: PoseFrame, usable: boolean): void {
+  private frameOverlay(frame: PoseFrame, usable: boolean, a: FrameAssessment): void {
     if (!this.overlay) return
     if (this.overlay.kind === 'absent') {
       // Back in the seat and clearly visible for a moment: welcome them and re-check the position.
@@ -1700,7 +1739,9 @@ export class SessionDirector {
       return
     }
     if (this.prompt?.onHand) {
-      const r = this.hand.update(frame, usable)
+      const block = this.handUnreadable(frame, a)
+      this.handBlock = block ? { ...block, since: this.handBlock?.since ?? frame.t } : null
+      const r = this.hand.update(frame, block === null)
       this.handProgress = r.progress
       if (r.confirmed) {
         const p = this.prompt
@@ -1708,6 +1749,8 @@ export class SessionDirector {
         this.handProgress = 0
         p.onHand?.()
       }
+    } else {
+      this.handBlock = null
     }
     this.tickPrompt(frame.t)
   }

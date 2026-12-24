@@ -1,4 +1,5 @@
 import type { PoseLandmarker } from '@mediapipe/tasks-vision'
+import { PersonPicker } from '@/core/pose/person'
 import type { PoseFrame } from '@/core/pose/types'
 import { RollingMedian, type LatencyStats, type PoseSource, type SourceStatus } from './source'
 
@@ -32,6 +33,9 @@ export class CameraPoseSource implements PoseSource {
   private lastTs = 0
   private probe: CanvasRenderingContext2D | null = null
   private holder: HTMLDivElement | null = null
+  private picker = new PersonPicker()
+  /** How many human shapes the detector reported in the last frame, background figures included. For diagnosis only. */
+  figures = 0
   private lastFrameAt = 0
   private watchdog: ReturnType<typeof setInterval> | null = null
   private brightness: number | null = null
@@ -266,13 +270,19 @@ export class CameraPoseSource implements PoseSource {
         this.captureToPose.add(t1 - presentedAt)
         this.frameTimes.push(t1)
         this.lastFrameAt = t1
-        const first = result.landmarks[0]
+        // The detector lists every human shape it finds, in no useful order,
+        // pictures on the wall included. Follow the person at the station,
+        // and count only figures of comparable size as someone else.
+        const aspect = video.videoWidth / video.videoHeight
+        const poses = result.landmarks.map((pose) => pose.map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility ?? 0 })))
+        const choice = this.picker.choose(poses, aspect, ts)
         const frame: PoseFrame = {
           t: ts,
-          aspect: video.videoWidth / video.videoHeight,
-          people: result.landmarks.length,
-          landmarks: first ? first.map((l) => ({ x: l.x, y: l.y, z: l.z, visibility: l.visibility ?? 0 })) : [],
+          aspect,
+          people: choice.index === null ? 0 : 1 + choice.others,
+          landmarks: choice.index === null ? [] : poses[choice.index]!,
         }
+        this.figures = poses.length
         const brightness = this.measureBrightness(video, t1)
         for (const cb of this.frameCbs) cb(frame, brightness)
       } catch (err) {

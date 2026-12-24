@@ -1,5 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { Harness, HAND_UP, makeClient, makePlan, REST_POSE } from './harness'
+import type { PoseFrame } from '../pose/types'
+import { synthFrame, type SynthPose } from '../testing/synth'
+import { flush, Harness, HAND_UP, makeClient, makePlan, REST_POSE, STEP } from './harness'
+
+/** Feeds hand-made frames, for cases the harness's ordinary poses do not cover. */
+async function feed(h: Harness, ms: number, make: (t: number) => PoseFrame): Promise<void> {
+  const end = h.t + ms
+  while (h.t < end) {
+    h.director.onFrame(make(h.t), 140)
+    await flush()
+    h.t += STEP
+  }
+}
+
+/** The same pose seen from about arm's length: shoulders fill the width, and everything below the chest is out of the picture. */
+function closeUp(t: number, pose: SynthPose): PoseFrame {
+  const f = synthFrame(t, pose)
+  const ls = f.landmarks[11]!
+  const rs = f.landmarks[12]!
+  const cx = (ls.x + rs.x) / 2
+  const cy = (ls.y + rs.y) / 2
+  const k = 2.6
+  return {
+    ...f,
+    landmarks: f.landmarks.map((l) => {
+      const y = 0.78 + (l.y - cy) * k
+      return { ...l, x: 0.5 + (l.x - cx) * k, y, visibility: y > 1 ? 0.1 : l.visibility }
+    }),
+  }
+}
 
 /** Walks a session from the staff's "start" to the first counted exercise. */
 async function toTraining(h: Harness) {
@@ -138,6 +167,36 @@ describe('check-in', () => {
     await h.run(600, REST_POSE)
     expect(h.director.view.handRaise.progress).toBe(0)
     expect(h.stage).toBe('checkin')
+  })
+
+  it('reads a raised hand from close up, where the hips and the resting hand are out of the picture', async () => {
+    // First real-camera run: a person at a laptop is "too close" for a station set up
+    // for a television across the room, and their lap is below the picture. Answering
+    // by hand must still work; only the exercises need the whole body in view.
+    const h = new Harness()
+    const still = closeUp(0, REST_POSE)
+    // The case is what it claims to be: wider than the far-distance limit of 0.27, hips below the picture.
+    expect((still.landmarks[11]!.x - still.landmarks[12]!.x) * still.aspect).toBeGreaterThan(0.27)
+    expect(still.landmarks[23]!.y).toBeGreaterThan(1)
+    h.start()
+    await feed(h, 800, (t) => closeUp(t, REST_POSE))
+    expect(h.director.view.handRaise.blocked).toBeNull()
+    await feed(h, 2400, (t) => closeUp(t, HAND_UP))
+    expect(h.stage).toBe('precheck')
+  })
+
+  it('says why on the screen when someone else is beside the person, and does not take their hand', async () => {
+    const h = new Harness()
+    h.start()
+    await feed(h, 2400, (t) => ({ ...synthFrame(t, HAND_UP), people: 2 }))
+    expect(h.stage).toBe('checkin')
+    expect(h.director.view.handRaise.progress).toBe(0)
+    expect(h.director.view.handRaise.blocked).toEqual({ reason: 'severalPeople', hint: 'askOthersToLeave' })
+    // Alone again: the reason goes away and the hand is read.
+    await h.run(300)
+    expect(h.director.view.handRaise.blocked).toBeNull()
+    await h.raiseHand()
+    expect(h.stage).toBe('precheck')
   })
 
   it('lets staff confirm for someone who cannot raise a hand', async () => {

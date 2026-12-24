@@ -1,8 +1,8 @@
-import { ArrowDown, Check, EyeOff, Hand, MessageSquare, VideoOff } from 'lucide-react'
+import { ArrowDown, Check, CircleAlert, EyeOff, Hand, MessageSquare, VideoOff } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { requireExercise } from '@/core/exercises'
+import { requireExercise, type MetricId } from '@/core/exercises'
 import { cuePhrase, type CueId, type FrameTone } from '@/core/feedback'
-import { LM, type PoseFrame } from '@/core/pose/types'
+import { LM, type PoseFrame, type Side } from '@/core/pose/types'
 import type { StationView } from '@/core/session/director'
 import { renderPhrase } from '@/core/speech/phrases'
 import type { StationRuntime } from '../runtime/StationRuntime'
@@ -67,8 +67,10 @@ export function Stage({
 }
 
 /**
- * The way out. In far mode these are reminders of what the big button does;
- * in table mode they are the buttons themselves.
+ * The way out. Every item is a real button, on every station: with a touch
+ * screen it is pressed directly, and a station across the room has the big
+ * physical button as well, which does the same thing. A station with neither
+ * to hand (a laptop on a desk, a demonstration) can still be operated.
  */
 function Exits({ view, onExit }: { view: StationView; onExit: (kind: 'stop' | 'rest' | 'pain' | 'help') => void }) {
   if (view.stage === 'standby') {
@@ -79,42 +81,27 @@ function Exits({ view, onExit }: { view: StationView; onExit: (kind: 'stop' | 'r
     )
   }
   const touch = view.distance === 'table'
-  const items: { kind: 'rest' | 'pain' | 'help'; label: string }[] = [
-    { kind: 'rest', label: '休息一下' },
-    { kind: 'pain', label: '會痛' },
-    { kind: 'help', label: '找人幫忙' },
-  ]
-  if (!touch && view.mode === 'institution' && view.stage !== 'training' && view.stage !== 'demo' && view.stage !== 'warmup' && view.stage !== 'cooldown') {
-    // Outside the exercises there is nothing to rest from; one way to call a person is enough.
-    return (
-      <footer className="st-exits">
-        <span className="st-exit st-aux" data-kind="help">
-          <span className="st-exit-dot" aria-hidden />
-          找人幫忙，請按大按鈕
-        </span>
-      </footer>
-    )
-  }
+  const exercising = view.stage === 'training' || view.stage === 'demo' || view.stage === 'warmup' || view.stage === 'cooldown'
+  const items: { kind: 'rest' | 'pain' | 'help'; label: string }[] =
+    !touch && view.mode === 'institution' && !exercising
+      ? // Outside the exercises there is nothing to rest from; one way to call a person is enough.
+        [{ kind: 'help', label: '找人幫忙' }]
+      : [
+          { kind: 'rest', label: '休息一下' },
+          { kind: 'pain', label: '會痛' },
+          { kind: 'help', label: '找人幫忙' },
+        ]
   return (
     <footer className="st-exits">
       <div className="st-exit-group">
-        {touch ? (
-          items.map((it) => (
-            <button key={it.kind} type="button" className="st-exit st-aux" data-kind={it.kind} onClick={() => onExit(it.kind)}>
-              <span className="st-exit-dot" aria-hidden />
-              {it.label}
-            </button>
-          ))
-        ) : (
-          items.map((it) => (
-            <span key={it.kind} className="st-exit st-aux" data-kind={it.kind}>
-              <span className="st-exit-dot" aria-hidden />
-              {it.label}
-            </span>
-          ))
-        )}
+        {items.map((it) => (
+          <button key={it.kind} type="button" className="st-exit st-aux" data-kind={it.kind} onClick={() => onExit(it.kind)}>
+            <span className="st-exit-dot" aria-hidden />
+            {it.label}
+          </button>
+        ))}
       </div>
-      {!touch ? <span className="st-aux st-muted">要停下來，請按大按鈕</span> : null}
+      {!touch ? <span className="st-aux st-muted">{exercising ? '要停下來，也可以按大按鈕' : '也可以按大按鈕'}</span> : null}
     </footer>
   )
 }
@@ -194,6 +181,7 @@ export function SelfPanel({
   mirror,
   outline = false,
   hand = null,
+  body = null,
   size,
 }: {
   runtime: StationRuntime
@@ -204,6 +192,12 @@ export function SelfPanel({
   outline?: boolean
   /** Ring progress 0..1 on pages that are waiting for a raised hand; the ring sits on the person's own picture. */
   hand?: number | null
+  /**
+   * During an exercise: draw the tracked body on the picture, with the part
+   * that is working picked out in the colour of its state. It shows the
+   * person what the camera is following and how it is going.
+   */
+  body?: BodyMark | null
   /**
    * For pages where the picture is an aid, not the subject: a width in units,
    * or `wide` for the full width of its column. Either way the panel keeps the
@@ -216,6 +210,8 @@ export function SelfPanel({
   const canvas = useRef<HTMLCanvasElement>(null)
   const cueRef = useRef<CueId | null>(null)
   cueRef.current = cue ?? null
+  const bodyRef = useRef<BodyMark | null>(null)
+  bodyRef.current = body
 
   useEffect(() => {
     const el = host.current
@@ -251,6 +247,7 @@ export function SelfPanel({
           if (frame && frame.landmarks.length > 0) {
             const map = cover(frame.aspect, w, h)
             if (runtime.source.kind === 'replay') drawSkeleton(g, frame, map)
+            if (bodyRef.current) drawBody(g, frame, map, bodyRef.current, runtime.source.kind === 'camera')
             if (cueRef.current) drawCue(g, frame, map, cueRef.current, w)
           }
         }
@@ -318,6 +315,86 @@ const BONES: [number, number][] = [
   [LM.rightShoulder, LM.rightHip], [LM.leftHip, LM.rightHip], [LM.leftHip, LM.leftKnee], [LM.leftKnee, LM.leftAnkle],
   [LM.rightHip, LM.rightKnee], [LM.rightKnee, LM.rightAnkle],
 ]
+
+export interface BodyMark {
+  part: 'arms' | 'legs' | 'trunk'
+  sides: readonly Side[]
+  state: 'plain' | 'good' | 'adjust'
+}
+
+/** Which part of the body an exercise's main measure is about. */
+export function workingPart(metric: MetricId): BodyMark['part'] {
+  if (metric === 'kneeLift' || metric === 'kneeExtension' || metric === 'standUp') return 'legs'
+  if (metric === 'trunkSideBend' || metric === 'trunkRotation') return 'trunk'
+  return 'arms'
+}
+
+const PART_BONES: Record<BodyMark['part'], Record<Side, [number, number][]>> = {
+  arms: {
+    left: [[LM.leftShoulder, LM.leftElbow], [LM.leftElbow, LM.leftWrist]],
+    right: [[LM.rightShoulder, LM.rightElbow], [LM.rightElbow, LM.rightWrist]],
+  },
+  legs: {
+    left: [[LM.leftHip, LM.leftKnee], [LM.leftKnee, LM.leftAnkle]],
+    right: [[LM.rightHip, LM.rightKnee], [LM.rightKnee, LM.rightAnkle]],
+  },
+  trunk: {
+    left: [[LM.leftShoulder, LM.rightShoulder], [LM.leftShoulder, LM.leftHip], [LM.leftHip, LM.rightHip]],
+    right: [[LM.leftShoulder, LM.rightShoulder], [LM.rightShoulder, LM.rightHip], [LM.leftHip, LM.rightHip]],
+  },
+}
+const MARK_COLOUR: Record<BodyMark['state'], string> = { plain: '#ffffff', good: '#3fca7f', adjust: '#f39a3c' }
+/** A joint the model is not confident about is not drawn: a limb sketched in the wrong place is worse than none. */
+const DRAW_MIN_VISIBILITY = 0.5
+
+/**
+ * The tracked body, drawn over the person's own picture. On a real camera
+ * the whole figure is drawn thin first, so the person can see what is being
+ * followed; the working part goes on top, thick, in the colour of its state.
+ */
+function drawBody(g: CanvasRenderingContext2D, frame: PoseFrame, map: Mapper, mark: BodyMark, wholeFigure: boolean): void {
+  const h = g.canvas.clientHeight
+  const line = (a: number, b: number): boolean => {
+    const p = frame.landmarks[a]
+    const q = frame.landmarks[b]
+    if (!p || !q || p.visibility < DRAW_MIN_VISIBILITY || q.visibility < DRAW_MIN_VISIBILITY) return false
+    const [x1, y1] = map(p.x, p.y)
+    const [x2, y2] = map(q.x, q.y)
+    g.beginPath()
+    g.moveTo(x1, y1)
+    g.lineTo(x2, y2)
+    g.stroke()
+    return true
+  }
+  g.lineCap = 'round'
+  if (wholeFigure) {
+    g.strokeStyle = 'rgba(255,255,255,0.6)'
+    g.lineWidth = Math.max(3, h * 0.008)
+    for (const [a, b] of BONES) line(a, b)
+  }
+  const colour = MARK_COLOUR[mark.state]
+  const width = Math.max(6, h * 0.022)
+  for (const side of mark.sides) {
+    for (const [a, b] of PART_BONES[mark.part][side]) {
+      // A dark edge under the colour keeps the line readable on a bright shirt or wall.
+      g.strokeStyle = 'rgba(11,31,42,0.55)'
+      g.lineWidth = width + Math.max(3, h * 0.008)
+      if (!line(a, b)) continue
+      g.strokeStyle = colour
+      g.lineWidth = width
+      line(a, b)
+      for (const i of [a, b]) {
+        const p = frame.landmarks[i]
+        if (!p) continue
+        const [x, y] = map(p.x, p.y)
+        g.fillStyle = colour
+        g.beginPath()
+        g.arc(x, y, width * 0.75, 0, Math.PI * 2)
+        g.fill()
+      }
+    }
+  }
+}
 
 function drawSkeleton(g: CanvasRenderingContext2D, frame: PoseFrame, map: Mapper): void {
   g.lineCap = 'round'
@@ -388,6 +465,46 @@ function drawCue(g: CanvasRenderingContext2D, frame: PoseFrame, map: Mapper, cue
     g.closePath()
     g.fill()
   }
+}
+
+/**
+ * How far to the target, live, one bar per side. The line across is this
+ * person's own target; the bar turns green on reaching it. No numbers: the
+ * angle means nothing to the person exercising.
+ */
+export function Gauge({ sides, order }: { sides: Partial<Record<Side, number>>; order: readonly Side[] }) {
+  const shown = order.filter((side) => sides[side] !== undefined)
+  // The target sits at four fifths of the height, leaving room to show going past it.
+  const TOP = 1.25
+  return (
+    <div className="st-gauge" aria-hidden>
+      <span className="st-gauge-goal">目標</span>
+      <div className="st-gauge-bars">
+        {shown.map((side) => {
+          const p = sides[side] ?? 0
+          return (
+            <div key={side} className="st-gauge-bar" data-reached={p >= 1}>
+              <div className="st-gauge-track">
+                <div className="st-gauge-fill" style={{ transform: `scaleY(${Math.min(1, Math.max(0, p / TOP)).toFixed(3)})` }} />
+                <div className="st-gauge-mark" style={{ bottom: `${(1 / TOP) * 100}%` }} />
+              </div>
+              {shown.length > 1 ? <span className="st-gauge-side">{side === 'left' ? '左' : '右'}</span> : null}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** The one thing to do right now, in large type, changing with the person's own movement. */
+export function LiveLine({ text, tone }: { text: string; tone: 'plain' | 'good' | 'adjust' }) {
+  return (
+    <div className="st-live st-command" data-tone={tone} aria-live="off">
+      {tone === 'good' ? <Check className="st-icon" aria-hidden /> : tone === 'adjust' ? <CircleAlert className="st-icon" aria-hidden /> : null}
+      <span>{text}</span>
+    </div>
+  )
 }
 
 export function Lights({ on }: { on: number }) {

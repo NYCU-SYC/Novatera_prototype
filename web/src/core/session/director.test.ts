@@ -137,6 +137,42 @@ describe('a whole session, start to finish', () => {
   })
 })
 
+describe('guidance while the movement is under way', () => {
+  it('shows how far there is to go, when the target is reached, and when to come back', async () => {
+    const h = new Harness()
+    await toTraining(h)
+    await h.run(800)
+    expect(h.director.view.exercise?.guide).toMatchObject({ step: 'start', reached: false })
+
+    // Half way up, both arms.
+    await h.run(1500, { leftArm: 50, rightArm: 50 })
+    const half = h.director.view.exercise?.guide
+    expect(half?.step).toBe('more')
+    expect(half?.sides.left).toBeGreaterThan(0.3)
+    expect(half?.sides.left).toBeLessThan(0.8)
+
+    // One arm at the target, the other well short: the weaker side is named.
+    await h.run(1200, { leftArm: 84, rightArm: 52 })
+    expect(h.director.view.exercise?.guide).toMatchObject({ step: 'more', lagging: 'right', reached: false })
+
+    // Both at the target: hold, then come back. (The pose is smoothed, so the change takes a moment to show.)
+    await h.until((x) => x.director.view.exercise?.guide?.reached === true, { leftArm: 86, rightArm: 86 }, 3000)
+    expect(h.director.view.exercise?.guide).toMatchObject({ step: 'hold', reached: true, lagging: null })
+    await h.run(1500, { leftArm: 86, rightArm: 86 })
+    expect(h.director.view.exercise?.guide?.step).toBe('back')
+    expect(h.director.view.exercise?.steps).toEqual(['雙手慢慢往旁邊舉。', '停一下。', '慢慢放下來。'])
+  })
+
+  it('gives none in follow-along, where nothing is judged', async () => {
+    const h = new Harness()
+    await toTraining(h)
+    h.director.staff({ type: 'skipStep' })
+    await h.run(200)
+    // Whatever the stage now, a follow-along exercise never carries guidance.
+    if (h.director.view.followAlong) expect(h.director.view.exercise?.guide ?? null).toBeNull()
+  })
+})
+
 describe('check-in', () => {
   it('asks again, then returns to standby and tells staff when nobody confirms', async () => {
     const h = new Harness()
@@ -223,6 +259,33 @@ describe('check-in', () => {
     const patches = h.effects.filter((e) => e.type === 'profilePatch').map((e) => (e.type === 'profilePatch' ? e.patch : {}))
     expect(patches).toContainEqual({ volume: 0.7 })
     expect(patches).toContainEqual({ needsOnboarding: false })
+  })
+})
+
+describe('answers touched on the screen', () => {
+  it('takes a touched answer exactly as a raised hand, and a touched "it hurts" exactly as the button', async () => {
+    const h = new Harness()
+    h.start()
+    await h.run(800)
+    await h.raiseHand()
+    expect(h.director.view.question?.id).toBe('wellbeing')
+    h.director.tap(0)
+    expect(h.director.view.question?.id).toBe('pain')
+    expect(h.director.view.question?.options.map((o) => o.via)).toEqual(['hand', 'button'])
+    h.director.tap(1)
+    expect(h.director.view.question?.id).toBe('painLevel')
+    h.director.tap(0)
+    await h.run(200)
+    expect(h.record ?? null).toBeNull()
+    expect(h.stage).not.toBe('precheck')
+  })
+
+  it('ignores a touch on an answer that is not being asked', async () => {
+    const h = new Harness()
+    h.start()
+    await h.run(800)
+    h.director.tap(0) // no question yet: check-in is confirmed by hand or by staff, not here
+    expect(h.stage).toBe('checkin')
   })
 })
 

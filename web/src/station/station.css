@@ -160,6 +160,23 @@
 .st-exit[data-kind='pain'] {
   border-color: var(--st-stop);
 }
+button.st-exit {
+  cursor: pointer;
+  box-shadow: 0 calc(var(--u) * 0.5) 0 var(--st-line);
+  transition: transform 80ms var(--ease-soft), box-shadow 80ms var(--ease-soft);
+}
+button.st-exit:hover {
+  background: var(--st-soft);
+}
+button.st-exit:active {
+  transform: translateY(calc(var(--u) * 0.4));
+  box-shadow: 0 calc(var(--u) * 0.1) 0 var(--st-line);
+}
+button.st-exit:focus-visible,
+button.st-card:focus-visible {
+  outline: calc(var(--u) * 0.6) solid var(--color-leaf-500);
+  outline-offset: calc(var(--u) * 0.4);
+}
 .st-exit-dot {
   width: calc(var(--u) * 3.2);
   height: calc(var(--u) * 3.2);
@@ -358,6 +375,102 @@ button.st-exit {
   visibility: hidden;
 }
 
+/* Training with live guidance: the gauge takes a narrow third column beside the person's own picture. */
+.st-panels[data-gauge='true'] {
+  grid-template-columns: 1fr 1fr auto;
+}
+.st-gauge {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+  gap: calc(var(--u) * 1);
+  min-height: 0;
+  min-width: calc(var(--u) * 13);
+}
+.st-gauge-goal {
+  font-size: calc(var(--u) * 4.4);
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--st-muted);
+}
+.st-gauge-bars {
+  display: flex;
+  gap: calc(var(--u) * 2.4);
+  min-height: 0;
+  height: 100%;
+}
+.st-gauge-bar {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: calc(var(--u) * 0.8);
+  min-height: 0;
+}
+.st-gauge-track {
+  position: relative;
+  width: calc(var(--u) * 6.5);
+  height: 100%;
+  border-radius: calc(var(--u) * 3.25);
+  background: var(--st-soft);
+  border: calc(var(--u) * 0.35) solid var(--st-line);
+  overflow: hidden;
+}
+/* Sized by a transform, with no easing: the bar is the person's own movement and must not trail behind it. */
+.st-gauge-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--st-muted);
+  transform-origin: bottom;
+  transition: background-color 160ms var(--ease-soft);
+}
+.st-gauge-bar[data-reached='true'] .st-gauge-fill {
+  background: var(--st-good);
+}
+.st-gauge-bar[data-reached='true'] .st-gauge-track {
+  border-color: var(--st-good);
+}
+/* The person's own target. Drawn across the whole track so it reads from across the room. */
+.st-gauge-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--u) * 0.9);
+  background: var(--st-text);
+  transform: translateY(50%);
+}
+.st-gauge-side {
+  font-size: calc(var(--u) * 4.6);
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+/* What to do this moment, above what the voice is saying. */
+.st-live-stack {
+  display: grid;
+  gap: calc(var(--u) * 1.2);
+  align-content: center;
+  justify-items: start;
+  min-width: 0;
+}
+.st-live {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  min-height: calc(var(--u) * 14);
+  white-space: nowrap;
+}
+.st-live .st-icon {
+  width: calc(var(--u) * 9);
+  height: calc(var(--u) * 9);
+  flex: none;
+}
+.st-live[data-tone='good'] {
+  color: var(--st-good-strong);
+}
+.st-live[data-tone='adjust'] {
+  color: var(--st-adjust-strong);
+}
+
 /* The raise-your-hand ring. */
 .st-ring {
   position: relative;
@@ -411,6 +524,33 @@ button.st-exit {
 }
 .st-card[data-dim='true'] {
   opacity: 0.45;
+}
+/* An answer on the question page: a card that is also a button. */
+.st-answer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: calc(var(--u) * 4);
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  box-shadow: 0 calc(var(--u) * 0.6) 0 var(--st-line);
+  transition: transform 80ms var(--ease-soft), box-shadow 80ms var(--ease-soft);
+}
+.st-answer:disabled {
+  cursor: default;
+  box-shadow: none;
+}
+.st-answer:not(:disabled):hover {
+  background: var(--st-soft);
+}
+.st-answer:not(:disabled):active {
+  transform: translateY(calc(var(--u) * 0.4));
+  box-shadow: 0 calc(var(--u) * 0.1) 0 var(--st-line);
+}
+.st-answer[data-via='button'] {
+  border-color: var(--st-stop);
 }
 .st-check {
   display: inline-flex;

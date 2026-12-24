@@ -142,6 +142,13 @@ export class StationRuntime {
     this.publish()
   }
 
+  /** A touch or click on an answer on the question page. */
+  tap(option: number): void {
+    this.sounds.unlock()
+    this.director.tap(option)
+    this.publish()
+  }
+
   /**
    * The physical buttons are plain USB or Bluetooth switches that type a key.
    * One-button stations: Space or Enter. Three-button stations: 1 rest, 2 pain, 3 help.

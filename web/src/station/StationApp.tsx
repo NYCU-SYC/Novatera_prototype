@@ -1,11 +1,13 @@
 import { ArrowUp, Check, CircleAlert, Minus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useStore } from 'zustand'
+import { requireExercise } from '@/core/exercises'
 import { DEFAULT_PARAMS } from '@/core/params'
+import { SIDES, type Side } from '@/core/pose/types'
 import type { CheckState, StationView } from '@/core/session/director'
 import type { SourceStatus } from '@/perception/source'
 import { DemoFigure } from './components/DemoFigure'
-import { Breath, Caption, Lights, SelfPanel, Stage, Stamps, cueLabel } from './components/parts'
+import { Breath, Caption, Gauge, Lights, LiveLine, SelfPanel, Stage, Stamps, cueLabel, workingPart } from './components/parts'
 import type { StationRuntime, StationState } from './runtime/StationRuntime'
 import './station.css'
 
@@ -227,12 +229,13 @@ function Question({ view, runtime }: PageProps) {
       </div>
       <div className="st-split" style={{ gridTemplateColumns: '1fr auto', gap: 'calc(var(--u) * 6)' }}>
         <div style={{ display: 'grid', gap: 'calc(var(--u) * 2.2)' }}>
-          {q.options.map((o) => (
-            <div key={o.label} className="st-card" data-active={o.active && q.options.length > 2} data-dim={!o.active}
-              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 'calc(var(--u) * 4)' }}>
+          {q.options.map((o, i) => (
+            // Each answer can also be touched or clicked; it does what the raised hand or the button would.
+            <button key={o.label} type="button" className="st-card st-answer" disabled={!o.active} onClick={() => runtime.tap(i)}
+              data-active={o.active && q.options.length > 2} data-dim={!o.active} data-via={o.via}>
               <span className="st-command">{o.label}</span>
               <span className="st-aux st-muted">{o.how}</span>
-            </div>
+            </button>
           ))}
         </div>
         <SelfPanel runtime={runtime} {...seen(view)} mirror={view.client?.mirror ?? true} hand={view.handRaise.progress} size={62} />
@@ -348,22 +351,69 @@ function Demo({ view, state }: PageProps) {
   )
 }
 
-/** 長-07. Demonstration left, yourself right, the count below. The frame carries the state. */
+/** What the person should do this moment, from the live guidance: one short line and its state. */
+function liveLine(ex: NonNullable<StationView['exercise']>): { text: string; tone: 'plain' | 'good' | 'adjust' } | null {
+  const g = ex.guide
+  if (!g) return null
+  const bare = (line: string) => line.replace(/。$/, '')
+  if (g.fix) return { text: cueLabel(g.fix, ex.id), tone: 'adjust' }
+  if (g.step === 'hold') return { text: '到了，停一下', tone: 'good' }
+  if (g.step === 'back') return { text: bare(ex.steps[2]), tone: 'plain' }
+  if (g.step === 'start') return { text: bare(ex.steps[0]), tone: 'plain' }
+  const more = cueLabel('amplitude', ex.id)
+  return { text: g.lagging ? `${g.lagging === 'left' ? '左邊' : '右邊'}${more}` : more, tone: 'plain' }
+}
+
+/**
+ * 長-07. Demonstration left, yourself right, the count below.
+ *
+ * The person can tell how it is going without waiting to be told: the part
+ * of the body that is working is drawn on their own picture and turns green
+ * at the target, a bar shows how far there is still to go, and one line says
+ * what to do this moment. Anything to put right is pointed out as it happens.
+ */
 function Training({ view, state, runtime }: PageProps) {
   const ex = view.exercise
   if (!ex) return null
   const unclear = view.clarity.stage === 'unclear' || view.clarity.stage === 'unclearSpoken'
   const trying = ex.phase === 'try'
-  const tone = unclear ? 'unclear' : view.followAlong || trying ? 'plain' : ex.tone
-  const label = unclear ? '我沒看清楚' : tone === 'good' ? '做得好' : tone === 'adjust' && ex.cue ? cueLabel(ex.cue, ex.id) : null
+  const guide = unclear || view.followAlong ? null : ex.guide
+  const live = guide ? liveLine(ex) : null
+  const mirror = view.client?.mirror ?? true
+
+  // The picture's frame and label: what is wrong now comes first, then having arrived, then the verdict on the last one.
+  const fix = guide?.fix ?? null
+  const arrived = Boolean(guide && guide.step === 'hold')
+  const reminder = !trying && !fix && ex.tone === 'adjust' && ex.cue && (!guide || guide.step === 'start') ? ex.cue : null
+  const tone = unclear ? 'unclear' : view.followAlong ? 'plain' : fix || reminder ? 'adjust' : arrived || (!trying && ex.tone === 'good') ? 'good' : 'plain'
+  const label = unclear
+    ? '我沒看清楚'
+    : fix
+      ? cueLabel(fix, ex.id)
+      : reminder
+        ? cueLabel(reminder, ex.id)
+        : arrived
+          ? '到了'
+          : tone === 'good'
+            ? '做得好'
+            : null
+
+  const part = workingPart(requireExercise(ex.id).metric)
+  const sides = guide ? (Object.keys(guide.sides) as Side[]) : ex.side === 'both' ? SIDES : [ex.side]
+  const body = unclear || view.followAlong ? null : { part, sides, state: fix ? ('adjust' as const) : guide?.reached && guide.step !== 'start' ? ('good' as const) : ('plain' as const) }
+  // In the mirror the person's left is on the left of the screen; the bars follow the picture.
+  const order: readonly Side[] = mirror ? ['left', 'right'] : ['right', 'left']
+  const showGauge = !view.followAlong && ex.phase !== 'ready'
+
   return (
     <div className="st-train">
-      <div className="st-panels">
+      <div className="st-panels" data-gauge={showGauge}>
         <div className="st-panel">
           <span className="st-panel-tag">示範</span>
           <DemoFigure motion={ex.id} periodMs={PERIOD} restartKey={`${ex.id}-${ex.set}-${ex.phase === 'go'}`} paused={ex.phase === 'ready'} />
         </div>
-        <SelfPanel runtime={runtime} tone={tone} label={label} cue={!unclear && tone === 'adjust' ? ex.cue : null} mirror={view.client?.mirror ?? true} />
+        <SelfPanel runtime={runtime} tone={tone} label={label} cue={!unclear ? (fix ?? reminder) : null} mirror={mirror} body={body} />
+        {showGauge ? <Gauge sides={guide?.sides ?? Object.fromEntries(sides.map((side) => [side, 0]))} order={order} /> : null}
       </div>
       <div className="st-bottom">
         {trying ? (
@@ -376,7 +426,19 @@ function Training({ view, state, runtime }: PageProps) {
             <span className="st-of">{view.followAlong ? '跟著做' : `/ ${ex.goal} 下`}</span>
           </div>
         )}
-        <Caption text={state.speech.caption ?? (trying ? '做兩下，不計次' : ex.phase === 'ready' ? '預備' : null)} />
+        {live ? (
+          <div className="st-live-stack">
+            <LiveLine text={live.text} tone={live.tone} />
+            <Caption text={state.speech.caption ?? (trying ? '做兩下，不計次' : null)} inline />
+          </div>
+        ) : view.followAlong && ex.phase === 'go' ? (
+          <div className="st-live-stack">
+            <LiveLine text="跟著示範做" tone="plain" />
+            <Caption text={state.speech.caption ?? '這次不判斷動作，也不計次'} inline />
+          </div>
+        ) : (
+          <Caption text={state.speech.caption ?? (trying ? '做兩下，不計次' : ex.phase === 'ready' ? '預備' : null)} />
+        )}
       </div>
     </div>
   )

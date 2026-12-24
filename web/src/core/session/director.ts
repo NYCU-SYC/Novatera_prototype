@@ -1,6 +1,7 @@
 import { EXERCISES, groupByView, requireExercise, type BodyRegion, type CameraView, type ExerciseDef } from '../exercises'
 import type { CueId, FrameTone, SetDecision, Utterance } from '../feedback'
 import { FallWatch, HandRaiseDetector, HoldDetector, isCrossedArms } from '../gestures'
+import type { LiveGuide } from '../liveGuide'
 import type { Params } from '../params'
 import { pt, reachLevel, REACH_ORDER, torso } from '../pose/geometry'
 import { NeutralRecorder } from '../pose/neutral'
@@ -73,7 +74,13 @@ export interface QuestionView {
   index: number
   total: number
   text: string
-  options: { label: string; how: string; active: boolean }[]
+  options: {
+    label: string
+    how: string
+    active: boolean
+    /** How this answer is given: a raised hand, or the button. Touching the answer on screen does the same. */
+    via: 'hand' | 'button'
+  }[]
 }
 
 export interface ExerciseView {
@@ -90,6 +97,12 @@ export interface ExerciseView {
   progress: number
   tone: FrameTone
   cue: CueId | null
+  /** Guidance during the movement itself; null when nothing is being judged or the picture is not usable. */
+  guide: LiveGuide | null
+  /** The exercise's three step lines, in order: move, pause, return. */
+  steps: readonly [string, string, string]
+  /** Which side the plan asks for. */
+  side: 'left' | 'right' | 'both'
   phase: 'watch' | 'try' | 'ready' | 'go'
   demoPlay: number
   /** 0..3 start lights: a visual "ready, go" with no numbers. */
@@ -287,7 +300,7 @@ export class SessionDirector {
   private demoPlaysWanted = 2
   private lights = 0
   private lightsAt = 0
-  private live = { count: 0, goal: 0, progress: 0, tone: 'neutral' as FrameTone, cue: null as CueId | null }
+  private live = { count: 0, goal: 0, progress: 0, tone: 'neutral' as FrameTone, cue: null as CueId | null, guide: null as LiveGuide | null }
   private countedAt = -Infinity
   private idleCount = 0
   /** The exercise at which the not-following ladder last reached its alert step. */
@@ -420,6 +433,27 @@ export class SessionDirector {
     this.exit(kind, 'button')
   }
 
+  /**
+   * A touch or a click on an answer shown on the question page. It gives that
+   * answer exactly as a raised hand or the button would, so that a station
+   * with a screen in reach, or with no physical button attached, can be used.
+   */
+  tap(option: number): void {
+    const o = this.question?.options[option]
+    if (!o || !o.active || this.overlay) return
+    if (o.via === 'button') {
+      this.button('pain')
+      return
+    }
+    const p = this.prompt
+    if (!p?.onHand) return
+    this.prompt = null
+    this.handProgress = 0
+    this.hand.reset()
+    p.onHand()
+    this.changed()
+  }
+
   /** A recognised keyword from the experimental on-device listener. */
   voice(kind: 'rest' | 'pain' | 'help'): void {
     this.exit(kind, 'voice')
@@ -543,6 +577,9 @@ export class SessionDirector {
               progress: this.live.progress,
               tone: this.live.tone,
               cue: this.live.cue,
+              guide: this.phase === 'go' || this.phase === 'try' ? this.live.guide : null,
+              steps: def.speech.steps,
+              side: item.side,
               phase: this.phase,
               demoPlay: this.demoPlay,
               lights: this.lights,
@@ -850,7 +887,7 @@ export class SessionDirector {
       index: 1,
       total: 2,
       text: '今天身體還好嗎？',
-      options: [{ label: '還好', how: '請舉手', active: true }],
+      options: [{ label: '還好', how: '請舉手', active: true, via: 'hand' }],
     }
     this.ask({
       lines: [{ key: 'pre.wellbeing' }, { key: 'pre.wellbeing.how' }],
@@ -879,8 +916,8 @@ export class SessionDirector {
       total: 2,
       text: '現在有哪裡會痛嗎？',
       options: [
-        { label: '不會痛', how: '請舉手', active: true },
-        { label: '會痛', how: this.deps.station.distance === 'table' ? '請按「會痛」' : '請按按鈕', active: true },
+        { label: '不會痛', how: '請舉手', active: true, via: 'hand' },
+        { label: '會痛', how: this.deps.station.distance === 'table' ? '請按這裡' : '請按大按鈕，或按這裡', active: true, via: 'button' },
       ],
     }
     this.ask({
@@ -909,7 +946,7 @@ export class SessionDirector {
       index: 2,
       total: 2,
       text: '只有一點點痛嗎？',
-      options: [{ label: '一點點痛', how: '請舉手', active: true }],
+      options: [{ label: '一點點痛', how: '請舉手', active: true, via: 'hand' }],
     }
     this.ask({
       lines: [{ key: 'pre.pain.mild' }, { key: 'pre.pain.mild.how' }],
@@ -1230,7 +1267,7 @@ export class SessionDirector {
     this.trial = this.followAlong
       ? null
       : new ExerciseRunner(this.deps.params, def, { ...item, reps: 1, sets: 1 }, this.ctx.client, this.neutral, undefined, false)
-    this.live = { count: 0, goal: this.runner.goal, progress: 0, tone: 'neutral', cue: null }
+    this.live = { count: 0, goal: this.runner.goal, progress: 0, tone: 'neutral', cue: null, guide: null }
     this.idleCount = 0
     this.go('demo')
     this.phase = 'watch'
@@ -1277,6 +1314,8 @@ export class SessionDirector {
     if (!this.trial) return
     const out = this.trial.update(frame, usable)
     this.live.progress = out.progress
+    // Trying it out is guided like the real thing (how far, when to hold), but nothing is corrected yet.
+    this.live.guide = this.phase === 'try' && out.guide ? { ...out.guide, fix: null } : null
     if (this.phase === 'watch') {
       // Already moving along with the demo: no need to make them wait.
       if (out.rep?.verified) this.enterTraining()
@@ -1362,7 +1401,7 @@ export class SessionDirector {
     this.phase = 'ready'
     this.lights = 0
     this.lightsAt = -1
-    this.live = { count: 0, goal: this.runner.goal, progress: 0, tone: 'neutral', cue: null }
+    this.live = { count: 0, goal: this.runner.goal, progress: 0, tone: 'neutral', cue: null, guide: null }
     if (this.runner.setIndex === 0) this.sayText(def.speech.start)
     this.say('ex.ready', {}, 'instruction', 200)
   }
@@ -1439,7 +1478,7 @@ export class SessionDirector {
     }
 
     const out = runner.update(frame, usable && this.clarityStage !== 'unclear' && this.clarityStage !== 'unclearSpoken')
-    this.live = { count: out.count, goal: out.goal, progress: out.progress, tone: out.tone, cue: out.cue }
+    this.live = { count: out.count, goal: out.goal, progress: out.progress, tone: out.tone, cue: out.cue, guide: out.guide }
     for (const e of out.events) this.events.push({ type: 'feedback', t, exerciseId: runner.def.id, event: e })
     if (out.rep?.verified) {
       this.countedAt = t
@@ -1911,7 +1950,7 @@ export class SessionDirector {
       index: step + 1,
       total: 3,
       text: '今天累不累？',
-      options: steps.map((s, i) => ({ label: s.label, how: i === step ? '請舉手' : '', active: i === step })),
+      options: steps.map((s, i) => ({ label: s.label, how: i === step ? '請舉手' : '', active: i === step, via: 'hand' as const })),
     }
     this.ask({
       lines: [{ key: cur.key }],

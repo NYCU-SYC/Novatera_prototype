@@ -9,6 +9,7 @@ import {
   type SetDecision,
   type Utterance,
 } from '../feedback'
+import { LiveGuideTracker, type LiveGuide } from '../liveGuide'
 import { activeSides, measure } from '../metrics'
 import type { Params } from '../params'
 import type { PoseFrame, Side } from '../pose/types'
@@ -39,12 +40,19 @@ export interface RunnerOutput {
   setEnd: SetDecision | null
   idle: IdleDecision | null
   events: FeedbackEvent[]
+  /**
+   * What to show while the movement is under way: how far to the target,
+   * when to hold and come back, and anything to put right this moment. Null
+   * when nothing is being judged (follow-along) or the picture is not usable.
+   */
+  guide: LiveGuide | null
 }
 
 export class ExerciseRunner {
   private readonly counter: RepCounter
   private readonly engine: FeedbackEngine
   private readonly windows = new Map<CompensationId, CompensationWindow>()
+  private readonly guide: LiveGuideTracker
   private targets: Partial<Record<Side, SideTarget>>
   private sets: SetRecord[] = []
   private current: SetRecord = newSet()
@@ -77,6 +85,7 @@ export class ExerciseRunner {
     })
     this.best = history?.best4w ?? null
     for (const c of def.compensations) this.windows.set(c.id, new CompensationWindow())
+    this.guide = new LiveGuideTracker(params, def)
     this.engine.startSet()
   }
 
@@ -124,6 +133,7 @@ export class ExerciseRunner {
     this.ledAt = null
     this.cue = null
     this.tone = 'neutral'
+    this.guide.reset()
     this.engine.startSet()
   }
 
@@ -137,8 +147,13 @@ export class ExerciseRunner {
     for (const side of sides) values[side] = usable ? measure(this.def.metric, frame, this.neutral, side) : null
     const state = this.counter.update({ t, values, usable })
 
+    const comps = new Map<CompensationId, number | null>()
     if (usable && state.phase === 'moving' && this.neutral) {
-      for (const [id, window] of this.windows) window.add(measureCompensation(id, frame, this.neutral))
+      for (const [id, window] of this.windows) {
+        const value = measureCompensation(id, frame, this.neutral)
+        comps.set(id, value)
+        window.add(value)
+      }
     }
 
     const out: RunnerOutput = {
@@ -152,6 +167,7 @@ export class ExerciseRunner {
       setEnd: null,
       idle: null,
       events: [],
+      guide: usable ? this.guide.update({ t, values, targets: this.targets, phase: state.phase, comps }) : null,
     }
 
     if (state.finished) {
@@ -215,6 +231,7 @@ export class ExerciseRunner {
       setEnd: null,
       idle: null,
       events: [],
+      guide: null,
     }
     if (led > this.current.ledReps) this.current.ledReps = led
     if (led >= this.goal) {

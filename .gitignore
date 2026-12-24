@@ -13,3 +13,4 @@ web/playwright-report/
 *.tsbuildinfo
 .DS_Store
 web/public/mediapipe/
+web/public/models/*.part

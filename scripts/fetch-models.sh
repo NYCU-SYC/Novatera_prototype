@@ -24,7 +24,7 @@ fetch() {
   fi
   echo "下載 $name"
   echo "  來源：$url"
-  curl --fail --location --progress-bar --output "$out.part" "$url"
+  curl --fail --location --progress-bar --output "$out.part" "$url" || { rm -f "$out.part"; echo "下載失敗，請確認網路後再試一次。" >&2; exit 1; }
   # A model bundle is a few megabytes. Anything tiny is an error page, not a model.
   local size
   size=$(wc -c < "$out.part" | tr -d ' ')

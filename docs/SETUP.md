@@ -81,18 +81,57 @@ bash scripts/setup-vlm.sh
 ## 測試
 
 ```bash
-cd web && npm test            # 單元測試：幾何、計次、代償、回饋、語音佇列、整段訓練流程
-cd web && npx tsc -b --noEmit # 型別檢查
-cd web && npm run lint        # oxlint
-cd api && .venv/bin/python -m pytest          # API 測試（使用另一個資料庫 novatera_test）
-cd web && node e2e/full.mjs <截圖資料夾> <示範帳號密碼>   # 端到端：需要 dev.sh 正在執行
+cd web && npm test                      # 單元測試：幾何、計次、代償、回饋、語音佇列、整段訓練流程
+cd web && npx tsc -b --noEmit           # 型別檢查
+cd web && npx oxlint --deny-warnings    # 靜態檢查（警告也算失敗）
+cd api && .venv/bin/python -m pytest    # API 測試（使用另一個資料庫 novatera_test），含權限對照表
+
+# 以下需要 dev.sh 正在執行，並使用示範帳號的密碼
+cd web && node e2e/full.mjs <截圖資料夾> <密碼>   # 完整流程
+cd web && node e2e/resilience.mjs <密碼>          # 頁面被蓋住、斷網、連續三次訓練（約 15 分鐘）
+cd web && node e2e/account.mjs <密碼>             # 帳號與密碼（會建立一個測試帳號，結束時停用）
+cd web && node e2e/a11y.mjs <輸出.json> <密碼>    # 47 個頁面與狀態的無障礙與尺寸檢查（約 10 分鐘）
+
+# 正式版冒煙測試：先打包，再用正式模式啟動一個伺服器
+cd web && npm run build
+cd api && NOVATERA_ENV=production NOVATERA_SECRET_KEY="$(openssl rand -base64 48)" NOVATERA_CORS_ORIGINS= \
+  .venv/bin/uvicorn app.main:create_app --factory --port 8010 &
+cd web && node e2e/prod-smoke.mjs http://127.0.0.1:8010 <密碼>
 ```
+
+推送到 GitHub 後，`.github/workflows/ci.yml` 會跑前四項、打包、資料庫結構檢查與套件弱點掃描。
+
+## 備份
+
+```bash
+bash scripts/backup.sh            # 備份到 backups/，保留最近 14 份（KEEP=30 可改）
+bash scripts/backup.sh --check    # 備份後還原到暫時的資料庫，逐表比對筆數，再刪掉暫時資料庫
+```
+
+備份只讀取資料庫。備份檔含個資，權限是只有擁有者可讀；請放在加密磁碟並異地另存。需要 `pg_dump`、`pg_restore`、`psql`（PostgreSQL 用戶端工具）。這支腳本只在 PostgreSQL 16 的開發資料庫上實際執行並還原比對過。
+
+## 正式部署（範本，尚未實際部署過）
+
+`deploy/` 裡有單一主機的範本：PostgreSQL、伺服器（同時提供打包好的網頁）、Caddy（自動申請 HTTPS 憑證）。**這些檔案沒有建置過，也沒有在任何主機上執行過**；第一次使用時請預期需要調整。
+
+```bash
+cp deploy/.env.example deploy/.env     # 填寫網域、資料庫密碼、SECRET_KEY
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d db
+# 資料庫結構的建立與升級由人執行，不會在啟動時自動發生：
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env run --rm api alembic upgrade head
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+```
+
+- 伺服器以單一行程執行（即時連線與登入次數限制都在行程的記憶體裡）。
+- 伺服器的連接埠不要直接對外，只讓反向代理連得到；它信任代理帶來的來源位址。
+- AI 教練需要本機視覺模型與訓練站在同一個區域網路；伺服器放在雲端時這項功能要關閉。
 
 ## 正式部署前必須完成的事
 
 這個版本**還不能直接上線**。至少需要：
 
 - 職能治療師在「機構設定 → 臨床簽核」逐項確認 26 項臨床參數並簽核。
-- HTTPS（瀏覽器只在 HTTPS 或 localhost 提供鏡頭）、`NOVATERA_ENV=production`、隨機的 `NOVATERA_SECRET_KEY`、資料庫的獨立帳密與備份。
-- `cd web && npm run build` 後由 API 提供 `web/dist`（同一個網域），或放在反向代理後面並轉送 `/api` 與 `/ws`。
+- HTTPS（瀏覽器只在 HTTPS 或 localhost 提供鏡頭）、`NOVATERA_ENV=production`、隨機的 `NOVATERA_SECRET_KEY`、資料庫的獨立帳密，並排定備份（上面兩節）。
+- 在真實主機上把 `deploy/` 的範本跑起來並驗證一次，包括訓練站在 HTTPS 下取得鏡頭與載入模型。
+- 把三個示範帳號的密碼換掉或停用示範帳號。
 - 資安檢測、個資與同意書的法務確認、以同意參與者的影片完成動作判定的驗證。

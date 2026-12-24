@@ -1,0 +1,84 @@
+# 每次推送與每個 Pull Request 都跑：靜態檢查、型別檢查、單元測試、打包、伺服器測試、套件弱點掃描。
+# 需要鏡頭、真人或本機視覺模型的驗證不在這裡（見 docs/TEST_LOG.md）。
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: 靜態檢查（警告也算失敗）
+        run: npx oxlint --deny-warnings
+      - name: 型別檢查
+        run: npx tsc -b --noEmit
+      - name: 單元測試
+        run: npx vitest run
+      - name: 打包
+        run: npm run build
+      - name: 動作庫與伺服器的對照檔是最新的
+        run: |
+          npm run export-catalog --if-present
+          git diff --exit-code -- ../api/app/catalog.json
+      - name: 套件弱點
+        run: npm audit --audit-level=high
+
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: novatera
+          POSTGRES_PASSWORD: ci_only_not_a_secret
+          POSTGRES_DB: novatera_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U novatera"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # 只存在於這次 CI 執行的臨時資料庫，不是任何環境的憑證。
+      NOVATERA_TEST_DATABASE_URL: postgresql+psycopg://novatera:ci_only_not_a_secret@127.0.0.1:5432/novatera_test
+      NOVATERA_DATABASE_URL: postgresql+psycopg://novatera:ci_only_not_a_secret@127.0.0.1:5432/novatera_test
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: api/pyproject.toml
+      - run: pip install -e ".[dev]" pip-audit
+      - name: 伺服器測試（含權限對照表與跨機構隔離）
+        run: python -m pytest
+      - name: 資料庫結構：從零升到最新版，和資料模型一致
+        run: |
+          psql "postgresql://novatera:ci_only_not_a_secret@127.0.0.1:5432/postgres" -c "CREATE DATABASE novatera_migrate"
+          NOVATERA_DATABASE_URL=postgresql+psycopg://novatera:ci_only_not_a_secret@127.0.0.1:5432/novatera_migrate alembic upgrade head
+          NOVATERA_DATABASE_URL=postgresql+psycopg://novatera:ci_only_not_a_secret@127.0.0.1:5432/novatera_migrate alembic check
+      - name: 套件弱點
+        run: pip-audit

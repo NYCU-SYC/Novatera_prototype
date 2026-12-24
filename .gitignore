@@ -17,3 +17,4 @@ web/public/models/*.part
 *.egg-info/
 .logs/
 .pgdata/
+backups/

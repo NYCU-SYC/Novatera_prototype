@@ -1,0 +1,15 @@
+# HTTPS 反向代理。Caddy 會自動申請並更新憑證，並把 HTTP 轉到 HTTPS。
+# 鏡頭只能在 HTTPS（或本機）使用，所以訓練站一定要走這一層。
+{$NOVATERA_DOMAIN} {
+	encode zstd gzip
+	# 即時連線（WebSocket）與一般請求都交給伺服器；安全標頭由伺服器自己加上。
+	reverse_proxy api:8000
+	# 上傳上限：大頭照與環境檢查的一張靜態畫面，都遠小於這個數字。
+	request_body {
+		max_size 5MB
+	}
+	log {
+		output stdout
+		format console
+	}
+}

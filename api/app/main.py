@@ -38,6 +38,27 @@ STATUS_KEYS = {"stage", "clientId", "clientName", "exerciseName", "exerciseIndex
 # A station that has said nothing for this long is shown as offline, whatever its connection claims.
 STATION_SILENCE_LIMIT_S = 90
 
+# What the pages served from here may load and connect to: this origin only.
+#  - scripts: this origin; 'wasm-unsafe-eval' lets the pose model's WebAssembly be compiled (it allows nothing else);
+#  - styles: this origin, plus inline style attributes (positions and sizes computed at run time);
+#  - pictures and media: this origin, and data:/blob: for the camera picture and photos held in memory;
+#  - fonts: this origin, and data: because the build inlines the smallest font subsets into the stylesheet;
+#  - connections: this origin's API and live link. No third-party host appears anywhere.
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+])
+
 
 async def _housekeeping() -> None:
     """Repeats unanswered red alerts to every staff device, and deletes skeleton data past its retention period."""
@@ -101,8 +122,17 @@ def create_app() -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         # The camera is used by the station page on this origin and by nothing embedded in it.
         response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
+        response.headers.setdefault("X-Frame-Options", "DENY")
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
+        elif not request.url.path.startswith("/api/docs"):
+            # The live link is a WebSocket to this same host; older Safari does not count that under 'self'.
+            host = request.headers.get("host", "")
+            live = f" ws://{host} wss://{host}" if host and all(c.isalnum() or c in ".-:[]" for c in host) else ""
+            response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY.replace("connect-src 'self'", "connect-src 'self'" + live))
+        if settings.is_production:
+            # Production is served over HTTPS only (the reverse proxy in deploy/ redirects plain HTTP).
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     api = APIRouter(prefix="/api/v1")
@@ -195,14 +225,19 @@ def create_app() -> FastAPI:
     if (dist / "index.html").exists():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
-        @app.get("/{path:path}", include_in_schema=False)
+        # HEAD as well as GET: the station asks for the model file's header before loading it.
+        @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
         def spa(path: str):
             if path.startswith(("api/", "ws/")):
                 return JSONResponse(status_code=404, content={"detail": "Not found"})
             file = (dist / path).resolve()
             if path and file.is_file() and dist in file.parents:
-                return FileResponse(file)
-            return FileResponse(dist / "index.html")
+                # Model and WebAssembly files are large and change only with a new build.
+                return FileResponse(file, headers={"Cache-Control": "public, max-age=86400"})
+            if "." in path.rsplit("/", 1)[-1]:
+                # A missing file is missing. Only page addresses fall through to the app.
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
+            return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 

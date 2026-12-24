@@ -469,6 +469,17 @@ def test_scene_check_refuses_anything_that_is_not_local(monkeypatch, api, world)
 def test_health_and_security_headers(api):
     r = api.get(f"{V}/health")
     assert r.json()["ok"] and r.headers["x-content-type-options"] == "nosniff" and r.headers["cache-control"] == "no-store"
+    assert r.headers["x-frame-options"] == "DENY" and "strict-transport-security" not in r.headers  # HSTS is for production
+    page = api.get("/staff/monitor")
+    if page.status_code == 200:  # the built web app is present (it is not in the API-only CI job)
+        policy = page.headers["content-security-policy"]
+        assert "default-src 'self'" in policy and "frame-ancestors 'none'" in policy and "object-src 'none'" in policy
+        assert "'unsafe-eval'" not in policy and "http:" not in policy and "https:" not in policy  # no outside host, no eval
+        assert page.headers["cache-control"] == "no-cache"
+        # The station asks for a file's header before loading it; a missing file is not answered with the app's page.
+        assert api.head("/staff/monitor").status_code == 200
+        assert api.get("/models/no-such-model.task").status_code == 404
+        assert api.head("/models/no-such-model.task").status_code == 404
 
 
 def test_seed_builds_a_labelled_demonstration_organisation(api, db, capsys):

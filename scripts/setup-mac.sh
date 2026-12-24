@@ -28,18 +28,10 @@ echo "== 資料庫 =="
 db_ok() { (cd api && .venv/bin/python -c "from app.db import engine; engine().connect().close()") 2>/dev/null; }
 if ! db_ok; then
   echo ".env 裡的資料庫連不上，改用專案自己的 PostgreSQL（資料在 .pgdata/，5433 埠，不註冊系統服務）。"
-  if ! bash scripts/local-db.sh bin >/dev/null 2>&1; then
-    if command -v brew >/dev/null 2>&1; then
-      printf '這台電腦沒有 PostgreSQL。要用 Homebrew 安裝 postgresql@16 嗎？只安裝程式，不會設成開機啟動。[y/N] '
-      read -r ans || ans=""
-      case "$ans" in
-        y|Y|yes|YES) brew install postgresql@16 ;;
-        *) echo "沒有安裝。之後可以自行安裝 PostgreSQL 16（或 Docker：docker compose up -d db），再執行一次這個指令。"; exit 1 ;;
-      esac
-    else
-      echo "這台電腦沒有 PostgreSQL，也沒有 Homebrew。請先安裝其中一種：PostgreSQL 16、Postgres.app，或 Docker Desktop（docker compose up -d db），再執行一次。" >&2
-      exit 1
-    fi
+  # 系統上有 PostgreSQL 就用它的程式；沒有的話，local-db.sh 會在專案的 Python 環境裡裝一份。
+  if ! bash scripts/local-db.sh bin >/dev/null; then
+    echo "沒辦法準備 PostgreSQL。請安裝其中一種後再執行一次：Postgres.app、Homebrew 的 postgresql@16，或 Docker Desktop（docker compose up -d db）。" >&2
+    exit 1
   fi
   url="$(bash scripts/local-db.sh start)"
   # 把 .env 的連線字串換成專案自己的資料庫；原本那一行留作註解。

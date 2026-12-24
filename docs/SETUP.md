@@ -25,7 +25,9 @@ bash scripts/dev.sh
 4. `scripts/fetch-models.sh`：下載姿勢模型 `pose_landmarker_lite.task` 到 `web/public/models/`。來源是 Google MediaPipe Pose Landmarker 指南「Models」一節連結的檔案（位於 huggingface.co/litert-community）。模型檔不放進版本控制。
 5. 建立資料表（Alembic）並建立示範機構（`python -m app.seed`）。資料庫已有機構時不做任何變更。
 
-連不上 PostgreSQL 時，腳本會停下來並說明兩種啟動方式。
+連不上 `.env` 裡的 PostgreSQL 時，腳本改用**專案自己的資料庫**：資料放在 `.pgdata/`，只聽 127.0.0.1 的 5433 埠，不註冊系統服務；系統上沒有 PostgreSQL 的程式時，會在 `api/.venv` 裡安裝 `pgserver` 套件帶的那一份（不需要 Homebrew，不更動系統）。`scripts/dev.sh` 會跟著開關它；刪掉 `.pgdata/` 就完全移除。這個資料庫本機連線不需要密碼，僅供開發。
+
+只想用一行完成檢查、設定與啟動：`bash scripts/mac-run.sh`（輸出同時寫進 `.logs/`）。
 
 ## 第一次使用的順序
 

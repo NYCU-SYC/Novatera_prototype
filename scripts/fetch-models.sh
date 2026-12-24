@@ -19,7 +19,7 @@ fetch() {
   local url="https://huggingface.co/litert-community/${repo}/resolve/main/${name}"
   local out="$dest/$name"
   if [ -s "$out" ]; then
-    echo "已經有 $name，略過。"
+    echo "已經有 ${name}，略過。"
     return
   fi
   echo "下載 $name"
@@ -34,7 +34,7 @@ fetch() {
     exit 1
   fi
   mv "$out.part" "$out"
-  echo "  完成：$out（$((size / 1024 / 1024)) MB）"
+  echo "  完成：${out}（$((size / 1024 / 1024)) MB）"
 }
 
 fetch pose_landmarker_lite.task MediaPipe-PoseLandmarker-Lite

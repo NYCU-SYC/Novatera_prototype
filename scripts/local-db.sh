@@ -16,14 +16,29 @@ find_bin() {
            /Applications/Postgres.app/Contents/Versions/latest/bin /usr/lib/postgresql/17/bin /usr/lib/postgresql/16/bin /usr/lib/postgresql/15/bin; do
     if [ -x "$d/initdb" ] && [ -x "$d/pg_ctl" ]; then echo "$d"; return 0; fi
   done
+  # 專案的 Python 環境裡的 PostgreSQL（pgserver 套件帶的執行檔）。
+  d="$(find "$here/api/.venv" -type f -name initdb -path '*pgserver*' 2>/dev/null | head -1)"
+  if [ -n "$d" ]; then dirname "$d"; return 0; fi
+  return 1
+}
+
+# 系統上沒有 PostgreSQL 時，在專案自己的 Python 環境裡裝一份，不動系統、不需要 Homebrew。
+# pgserver 提供 macOS 與 Linux、Python 3.9 到 3.12 的版本。
+ensure_bin() {
+  find_bin && return 0
+  if [ -x "$here/api/.venv/bin/pip" ]; then
+    echo "這台電腦沒有 PostgreSQL：在專案的 Python 環境裡安裝一份（pgserver 套件，約 10 MB，不更動系統）。" >&2
+    "$here/api/.venv/bin/pip" install --quiet "pgserver==0.1.4" >&2 || return 1
+    find_bin && return 0
+  fi
   return 1
 }
 
 case "${1:-}" in
   bin)
-    find_bin ;;
+    ensure_bin ;;
   start)
-    bin="$(find_bin)" || { echo "找不到 PostgreSQL 的程式（initdb、pg_ctl）。" >&2; exit 3; }
+    bin="$(ensure_bin)" || { echo "找不到 PostgreSQL 的程式（initdb、pg_ctl）。" >&2; exit 3; }
     mkdir -p "$here/.logs"
     if [ ! -f "$data/PG_VERSION" ]; then
       "$bin/initdb" -D "$data" -U novatera --auth=trust --encoding=UTF8 --locale=C >/dev/null

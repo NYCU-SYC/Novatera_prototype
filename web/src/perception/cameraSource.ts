@@ -13,6 +13,9 @@ import { RollingMedian, type LatencyStats, type PoseSource, type SourceStatus } 
  */
 const WASM = { wasmLoaderPath: '/mediapipe/vision_wasm_internal.js', wasmBinaryPath: '/mediapipe/vision_wasm_internal.wasm' }
 
+/** Reported as the detail of `starting` when the browser has not handed over the camera after a while. */
+export const WAITING_FOR_CAMERA = 'waitingForCamera'
+
 export interface CameraSourceOptions {
   /** `lite` is faster; `full` is steadier on weak or partly hidden poses. */
   model: 'lite' | 'full'
@@ -89,6 +92,12 @@ export class CameraPoseSource implements PoseSource {
       this.set('noCamera', '這個瀏覽器不支援鏡頭')
       return
     }
+    // The browser can sit on this request without answering: a permission
+    // question nobody has seen, or a camera that will not start. Say so
+    // instead of looking as if nothing is wrong.
+    const slow = setTimeout(() => {
+      if (this.status === 'starting') this.set('starting', WAITING_FOR_CAMERA)
+    }, 8000)
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -101,12 +110,15 @@ export class CameraPoseSource implements PoseSource {
         },
       })
     } catch (err) {
+      clearTimeout(slow)
       const name = err instanceof DOMException ? err.name : ''
       if (name === 'NotAllowedError' || name === 'SecurityError') this.set('denied', '鏡頭權限沒有開')
       else if (name === 'NotFoundError' || name === 'OverconstrainedError') this.set('noCamera', '找不到鏡頭')
       else this.set('error', err instanceof Error ? err.message : '鏡頭無法啟動')
       return
     }
+    clearTimeout(slow)
+    if (this.detail === WAITING_FOR_CAMERA) this.set('starting')
 
     const video = document.createElement('video')
     video.playsInline = true

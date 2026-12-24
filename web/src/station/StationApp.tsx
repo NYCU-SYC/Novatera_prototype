@@ -5,6 +5,7 @@ import { requireExercise } from '@/core/exercises'
 import { DEFAULT_PARAMS } from '@/core/params'
 import { SIDES, type Side } from '@/core/pose/types'
 import type { CheckState, StationView } from '@/core/session/director'
+import { WAITING_FOR_CAMERA } from '@/perception/cameraSource'
 import type { SourceStatus } from '@/perception/source'
 import { DemoFigure } from './components/DemoFigure'
 import { Breath, Caption, Gauge, Lights, LiveLine, SelfPanel, Stage, Stamps, cueLabel, workingPart } from './components/parts'
@@ -31,6 +32,13 @@ export function StationApp({ runtime }: { runtime: StationRuntime }) {
   const props: PageProps = { view, state, runtime }
   const onExit = (kind: 'stop' | 'rest' | 'pain' | 'help') => runtime.press(kind)
 
+  if (state.source.status === 'starting' && state.source.detail === WAITING_FOR_CAMERA) {
+    return (
+      <Stage view={view} onExit={onExit} flags={flags}>
+        <SystemProblem status="starting" detail={null} />
+      </Stage>
+    )
+  }
   if (state.source.status !== 'running' && state.source.status !== 'starting' && state.source.status !== 'idle') {
     return (
       <Stage view={view} onExit={onExit} flags={flags}>
@@ -525,6 +533,7 @@ function StopScreen({ view, state, runtime }: PageProps) {
 }
 
 const PROBLEM: Partial<Record<SourceStatus, { title: string; fix: string }>> = {
+  starting: { title: '鏡頭還沒有啟動', fix: '請看瀏覽器網址列旁邊有沒有鏡頭的詢問，按「允許」。沒有詢問的話，請重新整理這一頁；還是不行，請確認沒有別的程式正在使用鏡頭。' },
   modelMissing: { title: '姿勢模型還沒安裝', fix: '請管理人員在專案資料夾執行 scripts/fetch-models.sh，再重新整理這一頁。' },
   denied: { title: '鏡頭權限沒有開', fix: '請在瀏覽器網址列左邊允許這個網站使用鏡頭，再重新整理這一頁。' },
   noCamera: { title: '找不到鏡頭', fix: '請確認鏡頭已經接上，再重新整理這一頁。' },

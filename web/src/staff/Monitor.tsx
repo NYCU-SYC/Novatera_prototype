@@ -147,6 +147,13 @@ function StationCard({ card }: { card: Card }) {
         </p>
       </div>
       {level === 'offline' ? <p className="mt-2 text-sm text-fog-600">這一站和伺服器斷線了。如果訓練還在進行，它會繼續，紀錄會先存在訓練站上。訓練站自己的警報聲不受影響。</p> : null}
+      {/* A warning from a station that has since gone offline: the warning stands, and so does the fact that the screen may be off. */}
+      {level !== 'offline' && s && !s.online ? (
+        <p className="mt-2 flex items-center gap-1.5 text-sm font-[600] text-fog-600">
+          <WifiOff className="size-4" aria-hidden />
+          這一站現在離線（畫面可能已經關掉）。下面是離線前的警示，請到現場確認。
+        </p>
+      ) : null}
       {s && s.online ? (
         <p className="mt-1.5 text-base text-ink-700">
           {stageLine(s)}

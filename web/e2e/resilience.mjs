@@ -76,8 +76,10 @@ async function runUntil(pred, what, limitMs = 1_800_000, stepMs = 500) {
 }
 const start = (name) => staff(`/stations/${sid}/start`, 'POST', { clientId: byName(name).id })
 const openAlerts = async () => (await staff('/alerts')).body.alerts.map((a) => a.code)
-// The newest session on file for a person. (A count would not do: the list is capped.)
-const sessionsOf = async (name) => (await therapist(`/clients/${byName(name).id}/sessions?limit=1`)).body.sessions[0]?.id ?? null
+// The sessions on file for a person, as a sorted list of ids joined into one string. A new record changes it.
+// (Neither a count nor "the newest" would do: the list is capped, and the made-up clock of an earlier run
+// can have dated its records later than this run's.)
+const sessionsOf = async (name) => (await therapist(`/clients/${byName(name).id}/sessions?limit=100`)).body.sessions.map((x) => x.id).sort().join(',')
 
 if (!process.env.ONLY_SOAK) {
 // ------------------------------------------------------------------ 1. a station page that is not in front

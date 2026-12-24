@@ -10,12 +10,9 @@
 import { clsx } from 'clsx'
 import { AlertTriangle, CheckCircle2, CloudOff, Info, Loader2, Lock, RotateCw, X } from 'lucide-react'
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -24,6 +21,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import { ToastContext, type ToastTone } from './toast'
 import { ApiError } from '@/data/api'
 
 // ------------------------------------------------------------------ buttons
@@ -311,10 +309,9 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
 
 interface Toast {
   id: number
-  tone: 'good' | 'stop' | 'info'
+  tone: ToastTone
   text: string
 }
-const ToastContext = createContext<(text: string, tone?: Toast['tone']) => void>(() => undefined)
 
 export function ToastHost({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -347,16 +344,6 @@ export function ToastHost({ children }: { children: ReactNode }) {
   )
 }
 
-export function useToast() {
-  const push = useContext(ToastContext)
-  return useMemo(
-    () => ({
-      done: (text: string) => push(text, 'good'),
-      fail: (error: unknown) => push(error instanceof Error ? error.message : '沒有成功，請再試一次。', 'stop'),
-    }),
-    [push],
-  )
-}
 
 // ------------------------------------------------------------------ small layout pieces
 

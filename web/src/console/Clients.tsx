@@ -12,7 +12,8 @@ import { useSession } from '@/app/session'
 import { ApiError, api, request } from '@/data/api'
 import { dayLabel } from '@/data/format'
 import type { ClientFile } from '@/data/types'
-import { Avatar, Button, Dialog, Field, Loaded, Notice, PageTitle, Segmented, StatePanel, Switch, Tag, TextArea, TextInput, useToast } from '@/design/kit'
+import { Avatar, Button, Dialog, Field, Loaded, Notice, PageTitle, Segmented, StatePanel, Switch, Tag, TextArea, TextInput } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 interface ListData {
   clients: ClientFile[]

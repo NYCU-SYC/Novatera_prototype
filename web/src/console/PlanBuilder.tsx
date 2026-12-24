@@ -11,7 +11,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, api } from '@/data/api'
 import { dayLabel } from '@/data/format'
 import type { ClientFile, ExerciseDto, PlanCheck, PlanDto, PlanItemDto } from '@/data/types'
-import { Button, Dialog, Loaded, Notice, Segmented, Spinner, Tag, TextInput, useToast } from '@/design/kit'
+import { Button, Dialog, Loaded, Notice, Segmented, Spinner, Tag, TextInput } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 interface Template {
   key: string
@@ -66,13 +67,17 @@ export default function PlanBuilder() {
   const published = plans.data?.plans.find((p) => p.status === 'published') ?? null
 
   // Open the existing draft if there is one. A new draft is only created when the therapist asks for it.
+  // Each draft on file is opened once: a draft the therapist has just discarded is not opened again
+  // from a list that has not caught up yet.
+  const existing = plans.data?.plans.find((p) => p.status === 'draft') ?? null
+  const [opened, setOpened] = useState<string | null>(null)
+  if (existing && !draft && opened !== existing.id) {
+    setOpened(existing.id)
+    setDraft(existing)
+  }
   useEffect(() => {
-    const existing = plans.data?.plans.find((p) => p.status === 'draft')
-    if (existing && !draft) {
-      setDraft(existing)
-      void api.get<PlanCheck>(`/plans/${existing.id}/check`).then(setCheck).catch(() => undefined)
-    }
-  }, [plans.data, draft])
+    if (opened) void api.get<PlanCheck>(`/plans/${opened}/check`).then(setCheck).catch(() => undefined)
+  }, [opened])
 
   const start = useMutation({
     mutationFn: (template: string | null) => api.post<PlanDto>(`/clients/${id}/plans`, template ? { template, items: null } : {}),

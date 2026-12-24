@@ -3,11 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Field, Notice, TextInput } from '@/design/kit'
 import { ApiError } from '@/data/api'
 import { Wordmark } from './Wordmark'
-import { useSession } from './session'
-
-export function homeFor(role: string): string {
-  return role === 'staff' ? '/staff' : '/console'
-}
+import { homeFor, useSession } from './session'
 
 export default function Login() {
   const { status, me, signIn } = useSession()

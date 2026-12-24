@@ -10,7 +10,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useSession } from '@/app/session'
 import { api } from '@/data/api'
 import type { ClientFile } from '@/data/types'
-import { Button, Loaded, Notice, Segmented, Switch, TextInput, useToast } from '@/design/kit'
+import { Button, Loaded, Notice, Segmented, Switch, TextInput } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 const ERAS = ['不播音樂', '民國 40 年代', '民國 50 年代', '民國 60 年代', '民國 70 年代']
 const PREVIEW = '這一下很穩'

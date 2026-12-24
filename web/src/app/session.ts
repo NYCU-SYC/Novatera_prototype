@@ -47,3 +47,8 @@ export const useSession = create<SessionState>((set, get) => ({
 onSignedOut((realm) => {
   if (realm === 'staff') useSession.setState({ me: null, status: 'signedOut' })
 })
+
+/** Where each role lands after signing in. */
+export function homeFor(role: string): string {
+  return role === 'staff' ? '/staff' : '/console'
+}

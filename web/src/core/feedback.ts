@@ -128,7 +128,6 @@ export class FeedbackEngine {
   private lastSpokenAt = -Infinity
   private activeCue: CueId | null = null
   private setReps: RepObservation[] = []
-  private setIndex = 0
   private setsSincePraise = 0
   private belowSets = 0
   private belowLadder: LadderStep | null = null
@@ -201,7 +200,6 @@ export class FeedbackEngine {
   endSet(t: number): SetDecision {
     const events: FeedbackEvent[] = []
     const reps = this.setReps
-    this.setIndex += 1
     this.setsSincePraise += 1
 
     const abilityLimited = this.opts.judged && looksAbilityLimited(reps)

@@ -10,7 +10,8 @@ import { useSession } from '@/app/session'
 import { api } from '@/data/api'
 import { dayLabel } from '@/data/format'
 import type { StationInfo } from '@/data/types'
-import { Button, Dialog, Field, Loaded, Notice, PageTitle, Segmented, Select, Switch, Tag, TextInput, Unvalidated, useToast } from '@/design/kit'
+import { Button, Dialog, Field, Loaded, Notice, PageTitle, Segmented, Select, Switch, Tag, TextInput, Unvalidated } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 interface Param { key: string; label: string; value: number; default: number; unit: string; status: 'assumption' | 'clinician'; source: string; min: number; max: number; changed: boolean }
 interface Feature { key: string; label: string; phase: number; elderFacing: boolean; enabled: boolean; built?: boolean }

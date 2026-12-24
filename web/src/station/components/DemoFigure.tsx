@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
  * The demonstration figure.
@@ -258,25 +258,23 @@ function Hands({ p }: { p: number }) {
 
 /** Phase 0..1 of a repeating cycle, restarted whenever `restartKey` changes. */
 function useCycle(periodMs: number, restartKey: unknown, paused: boolean): { phase: number; cycle: number } {
-  const [state, setState] = useState({ phase: 0, cycle: 0 })
-  const start = useRef(0)
+  const [state, setState] = useState<{ phase: number; cycle: number; key: unknown }>({ phase: 0, cycle: 0, key: restartKey })
   useEffect(() => {
-    start.current = performance.now()
-    if (paused) {
-      setState({ phase: 0, cycle: 0 })
-      return
-    }
+    if (paused) return
+    const start = performance.now()
     let raf = 0
     const loop = () => {
-      const elapsed = performance.now() - start.current
-      setState({ phase: (elapsed % periodMs) / periodMs, cycle: Math.floor(elapsed / periodMs) })
+      const elapsed = performance.now() - start
+      setState({ phase: (elapsed % periodMs) / periodMs, cycle: Math.floor(elapsed / periodMs), key: restartKey })
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
   }, [periodMs, restartKey, paused])
-  return state
+  // Paused, or restarted and not yet drawn once: the figure stands at the beginning.
+  return paused || state.key !== restartKey ? START : state
 }
+const START = { phase: 0, cycle: 0 }
 
 export function DemoFigure({ motion, periodMs, restartKey, paused = false }: FigureProps) {
   const { phase, cycle } = useCycle(periodMs, restartKey, paused)

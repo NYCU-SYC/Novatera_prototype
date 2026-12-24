@@ -9,7 +9,8 @@ import { useSession } from '@/app/session'
 import { api } from '@/data/api'
 import { duration, weekdayTime } from '@/data/format'
 import type { AlertItem } from '@/data/types'
-import { Button, Loaded, PageTitle, Segmented, StatePanel, Tag, useToast } from '@/design/kit'
+import { Button, Loaded, PageTitle, Segmented, StatePanel, Tag } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 const KIND: Record<string, string> = {
   pain: '說會痛', help: '找人幫忙', stopButton: '按了停止', fallSuspected: '疑似倒地', absent: '離開畫面', notConfirmed: '沒有確認身分', unwell: '身體狀況未確認',

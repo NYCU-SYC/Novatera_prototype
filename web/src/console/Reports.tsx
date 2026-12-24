@@ -11,7 +11,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, download } from '@/data/api'
 import { dayLabel, hhmm, monthDay, percent } from '@/data/format'
 import type { ReportDto } from '@/data/types'
-import { Button, Loaded, Notice, PageTitle, Segmented, StatePanel, Tag, TextArea, Unvalidated, useToast } from '@/design/kit'
+import { Button, Loaded, Notice, PageTitle, Segmented, StatePanel, Tag, TextArea, Unvalidated } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 const PAIN: Record<string, string> = { none: '無', mild: '有點痛（短版）', severe: '很痛', noAnswer: '未回答', notAsked: '未詢問' }
 const FATIGUE: Record<string, string> = { none: '不累', some: '有點累', very: '很累', noAnswer: '未回答', notAsked: '未詢問' }

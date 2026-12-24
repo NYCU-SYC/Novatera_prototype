@@ -1,10 +1,8 @@
 import { ArrowDown, Check, CircleAlert, EyeOff, Hand, MessageSquare, VideoOff } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { requireExercise, type MetricId } from '@/core/exercises'
-import { cuePhrase, type CueId, type FrameTone } from '@/core/feedback'
+import type { CueId, FrameTone } from '@/core/feedback'
 import { LM, type PoseFrame, type Side } from '@/core/pose/types'
 import type { StationView } from '@/core/session/director'
-import { renderPhrase } from '@/core/speech/phrases'
 import type { StationRuntime } from '../runtime/StationRuntime'
 
 export function Trust() {
@@ -53,7 +51,7 @@ export function Stage({
         <main className="st-main">{children}</main>
         <Exits view={view} onExit={onExit} />
         {view.demoData || flags.length > 0 ? (
-          <div className="st-system">
+          <div className="st-system" data-audience="staff" /* read by the staff beside the station, not from the chair */>
             {view.demoData ? <b>示範模式</b> : null}
             {view.demoData ? <span>使用示範資料，不是真實個案</span> : null}
             {flags.map((f) => (
@@ -160,12 +158,6 @@ export function Caption({ text, inline = false }: { text: string | null; inline?
   )
 }
 
-/** The short on-screen form of a cue. The spoken form may be longer. */
-export function cueLabel(cue: CueId, exerciseId: string): string {
-  const key = cuePhrase(cue, requireExercise(exerciseId).metric)
-  return key ? renderPhrase(key, { length: 'short', addressAs: '' }).replace(/。$/, '') : '再調整'
-}
-
 type PanelTone = FrameTone | 'unclear' | 'stop' | 'plain'
 
 /**
@@ -208,10 +200,13 @@ export function SelfPanel({
 }) {
   const host = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  // The drawing loop reads the latest cue and body mark without being restarted for every change.
   const cueRef = useRef<CueId | null>(null)
-  cueRef.current = cue ?? null
   const bodyRef = useRef<BodyMark | null>(null)
-  bodyRef.current = body
+  useEffect(() => {
+    cueRef.current = cue ?? null
+    bodyRef.current = body
+  })
 
   useEffect(() => {
     const el = host.current
@@ -320,13 +315,6 @@ export interface BodyMark {
   part: 'arms' | 'legs' | 'trunk'
   sides: readonly Side[]
   state: 'plain' | 'good' | 'adjust'
-}
-
-/** Which part of the body an exercise's main measure is about. */
-export function workingPart(metric: MetricId): BodyMark['part'] {
-  if (metric === 'kneeLift' || metric === 'kneeExtension' || metric === 'standUp') return 'legs'
-  if (metric === 'trunkSideBend' || metric === 'trunkRotation') return 'trunk'
-  return 'arms'
 }
 
 const PART_BONES: Record<BodyMark['part'], Record<Side, [number, number][]>> = {

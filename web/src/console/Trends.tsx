@@ -10,7 +10,8 @@ import { Link, useParams } from 'react-router-dom'
 import { api, download } from '@/data/api'
 import { monthDay, percent } from '@/data/format'
 import type { ClientFile } from '@/data/types'
-import { Button, Loaded, Notice, Segmented, StatePanel, Tag, useToast } from '@/design/kit'
+import { Button, Loaded, Notice, Segmented, StatePanel, Tag } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 interface Point { sessionId: string; at: string; value: number; trusted: boolean; segment: number; planVersion: number; target: number | null }
 interface Chart {

@@ -5,7 +5,8 @@
  */
 import { useState } from 'react'
 import { Wordmark } from '@/app/Wordmark'
-import { Button, Dialog, Field, Notice, PageTitle, Segmented, Select, StatePanel, Switch, Tag, TextInput, ToastHost, Unvalidated, useToast } from '@/design/kit'
+import { Button, Dialog, Field, Notice, PageTitle, Segmented, Select, StatePanel, Switch, Tag, TextInput, ToastHost, Unvalidated } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 const COLOURS: [string, string, string][] = [
   ['ink-800', '#0F2E36', '主要文字、主要按鈕'], ['ink-600', '#355C66', '次要文字'], ['ink-100', '#E6EEF0', '分隔線、底色'],

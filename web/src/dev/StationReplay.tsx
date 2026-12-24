@@ -75,11 +75,16 @@ export default function StationReplay() {
     )
     const begin = () => rt.begin(fixture(q))
     window.__station = { runtime: rt, alerts, records, begin }
+    let alive = true
     void rt.start().then(() => {
+      if (!alive) return
+      setRuntime(rt)
       if (q.get('autostart') !== '0') begin()
     })
-    setRuntime(rt)
-    return () => rt.stop()
+    return () => {
+      alive = false
+      rt.stop()
+    }
   }, [q])
 
   return runtime ? <StationApp runtime={runtime} /> : null

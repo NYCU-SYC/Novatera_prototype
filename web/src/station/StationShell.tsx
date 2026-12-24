@@ -66,15 +66,20 @@ export default function StationShell({ makeSource }: { makeSource?: MakeSource }
   const [problem, setProblem] = useState<ApiError | null>(null)
   const [live, setLive] = useState(false)
 
-  const load = useCallback(async () => {
-    setProblem(null)
-    try {
-      setMe(await api.get<StationMe>('/station/me', 'station'))
-    } catch (e) {
-      if (e instanceof ApiError && e.problem === 'signedOut') setToken(null)
-      else setProblem(e instanceof ApiError ? e : new ApiError('server', '載入失敗', 0))
-    }
-  }, [])
+  const load = useCallback(
+    () =>
+      api
+        .get<StationMe>('/station/me', 'station')
+        .then((next) => {
+          setMe(next)
+          setProblem(null)
+        })
+        .catch((e: unknown) => {
+          if (e instanceof ApiError && e.problem === 'signedOut') setToken(null)
+          else setProblem(e instanceof ApiError ? e : new ApiError('server', '載入失敗', 0))
+        }),
+    [],
+  )
   useEffect(() => {
     if (token) void load()
   }, [token, load])
@@ -665,7 +670,8 @@ function CoachPage({ runtime, client, register, onClose, demo }: { runtime: Stat
   useEffect(() => {
     lastTouch.current = Date.now()
     register((q) => void ask(q))
-    speak(`${client.addressAs}，想問什麼？`)
+    // The opening question is already on screen (the initial state); only the voice is started here.
+    runtime.speech.say({ text: `${client.addressAs}，想問什麼？`, priority: 'instruction', onDone: () => setState('listening') })
     return () => register(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

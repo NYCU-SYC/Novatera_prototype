@@ -10,7 +10,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, api } from '@/data/api'
 import type { ClientFile, RosterRow, StationInfo } from '@/data/types'
-import { Avatar, Button, Dialog, Loaded, Notice, StatePanel, Tag, Unvalidated, useToast, type Tone } from '@/design/kit'
+import { Avatar, Button, Dialog, Loaded, Notice, StatePanel, Tag, Unvalidated, type Tone } from '@/design/kit'
+import { useToast } from '@/design/toast'
 import { useStaffLive } from './live'
 
 interface TodayData {
@@ -41,7 +42,7 @@ export default function Today() {
   const today = useQuery({ queryKey: ['today'], queryFn: () => api.get<TodayData>('/today'), refetchInterval: 30_000 })
   const stations = useQuery({ queryKey: ['stations'], queryFn: () => api.get<StationsData>('/stations'), refetchInterval: 30_000 })
   const [selected, setSelected] = useState<string | null>(null)
-  const [stationId, setStationId] = useState<string | null>(null)
+  const [picked, setStationId] = useState<string | null>(null)
   const [envFor, setEnvFor] = useState<StationInfo | null>(null)
   const [confirmAgain, setConfirmAgain] = useState(false)
   const [absentOpen, setAbsentOpen] = useState(false)
@@ -68,11 +69,8 @@ export default function Today() {
     })
   }, [stations.data, live])
   const free = stationList.filter((s) => s.free)
-  // With exactly one free station there is nothing to choose.
-  useEffect(() => {
-    if (free.length === 1 && free[0]) setStationId(free[0].id)
-    else if (stationId && !free.some((s) => s.id === stationId)) setStationId(null)
-  }, [free, stationId])
+  // With exactly one free station there is nothing to choose; a choice that is no longer free does not stand.
+  const stationId = free.length === 1 && free[0] ? free[0].id : picked && free.some((s) => s.id === picked) ? picked : null
   const station = stationList.find((s) => s.id === stationId) ?? null
 
   const start = useMutation({

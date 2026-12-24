@@ -7,7 +7,8 @@ import { ArrowRight, Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api } from '@/data/api'
 import { percent } from '@/data/format'
-import { Button, Loaded, Notice, PageTitle, StatePanel, Tag, useToast, type Tone } from '@/design/kit'
+import { Button, Loaded, Notice, PageTitle, StatePanel, Tag, type Tone } from '@/design/kit'
+import { useToast } from '@/design/toast'
 
 interface Todo {
   id: string | null

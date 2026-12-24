@@ -1,0 +1,49 @@
+from collections.abc import Iterator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from .config import get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+_engine = None
+_Session: sessionmaker[Session] | None = None
+
+
+def engine():
+    global _engine, _Session
+    if _engine is None:
+        _engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+        _Session = sessionmaker(_engine, expire_on_commit=False)
+    return _engine
+
+
+def session_factory() -> sessionmaker[Session]:
+    engine()
+    assert _Session is not None
+    return _Session
+
+
+def reset_engine() -> None:
+    """Drops the cached engine; tests use this after pointing at the test database."""
+    global _engine, _Session
+    if _engine is not None:
+        _engine.dispose()
+    _engine = None
+    _Session = None
+
+
+def get_db() -> Iterator[Session]:
+    db = session_factory()()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()

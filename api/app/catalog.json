@@ -1,0 +1,1001 @@
+{
+  "exercises": [
+    {
+      "id": "arm-abduction",
+      "version": 1,
+      "name": "坐姿雙手側舉",
+      "spokenName": "雙手側舉",
+      "view": "front",
+      "input": "pose",
+      "laterality": "bilateral",
+      "metric": "armElevation",
+      "unit": "度",
+      "recordLabel": "肩外展峰值",
+      "defaultTarget": 80,
+      "fallbackRest": 15,
+      "maxTarget": 150,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "穿衣、梳頭",
+      "standingPermit": false,
+      "regions": [
+        "shoulder"
+      ],
+      "compensations": [
+        {
+          "id": "shrug",
+          "shadow": false
+        },
+        {
+          "id": "trunkLean",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練把手打開。",
+        "穿衣服、梳頭會用到。"
+      ],
+      "start": "坐正，雙手放在大腿上。",
+      "steps": [
+        "雙手慢慢往旁邊舉。",
+        "停一下。",
+        "慢慢放下來。"
+      ]
+    },
+    {
+      "id": "hand-to-head",
+      "version": 1,
+      "name": "手摸頭頂",
+      "spokenName": "手摸頭頂",
+      "view": "front",
+      "input": "pose",
+      "laterality": "alternating",
+      "metric": "reachHeight",
+      "unit": "比例",
+      "recordLabel": "手到達的身體地標",
+      "defaultTarget": 0.95,
+      "fallbackRest": 0.05,
+      "maxTarget": 1.2,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "梳頭、洗頭",
+      "standingPermit": false,
+      "regions": [
+        "shoulder",
+        "elbow"
+      ],
+      "compensations": [
+        {
+          "id": "headDown",
+          "shadow": false
+        },
+        {
+          "id": "shrug",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練把手舉到頭上。",
+        "梳頭、洗頭會用到。"
+      ],
+      "start": "坐正，雙手放在大腿上。",
+      "steps": [
+        "一隻手慢慢摸頭頂。",
+        "停一下。",
+        "慢慢放下來。"
+      ]
+    },
+    {
+      "id": "hand-to-opposite-shoulder",
+      "version": 1,
+      "name": "手摸對側肩",
+      "spokenName": "手摸肩膀",
+      "view": "front",
+      "input": "pose",
+      "laterality": "alternating",
+      "metric": "crossReach",
+      "unit": "比例",
+      "recordLabel": "是否到達對側肩",
+      "defaultTarget": 1,
+      "fallbackRest": 0,
+      "maxTarget": 1,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "穿衣、洗澡",
+      "standingPermit": false,
+      "regions": [
+        "shoulder",
+        "elbow"
+      ],
+      "compensations": [
+        {
+          "id": "trunkRotation",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練手伸到另一邊。",
+        "穿衣服、洗澡會用到。"
+      ],
+      "start": "坐正，雙手放在大腿上。",
+      "steps": [
+        "一隻手摸另一邊的肩膀。",
+        "停一下。",
+        "慢慢放下來。"
+      ]
+    },
+    {
+      "id": "trunk-side-bend",
+      "version": 1,
+      "name": "坐姿軀幹側彎",
+      "spokenName": "身體側彎",
+      "view": "front",
+      "input": "pose",
+      "laterality": "alternating",
+      "metric": "trunkSideBend",
+      "unit": "度",
+      "recordLabel": "側彎幅度",
+      "defaultTarget": 15,
+      "fallbackRest": 0,
+      "maxTarget": 30,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "撿東西、坐姿平衡",
+      "standingPermit": false,
+      "regions": [
+        "trunk"
+      ],
+      "compensations": [
+        {
+          "id": "hipLift",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練身體往旁邊彎。",
+        "撿東西時會用到。"
+      ],
+      "start": "坐正，屁股坐滿椅子。",
+      "steps": [
+        "身體慢慢往旁邊彎。",
+        "停一下。",
+        "慢慢回到中間。"
+      ]
+    },
+    {
+      "id": "trunk-rotation",
+      "version": 1,
+      "name": "坐姿軀幹旋轉",
+      "spokenName": "身體轉一轉",
+      "view": "front",
+      "input": "pose",
+      "laterality": "alternating",
+      "metric": "trunkRotation",
+      "unit": "比例",
+      "recordLabel": "次數與節奏",
+      "defaultTarget": 0.2,
+      "fallbackRest": 0,
+      "maxTarget": 0.45,
+      "judged": false,
+      "reliability": "中",
+      "lifeMeaning": "轉身拿東西",
+      "standingPermit": false,
+      "regions": [
+        "trunk"
+      ],
+      "compensations": [],
+      "purpose": [
+        "這個動作練轉身。",
+        "轉身拿東西會用到。"
+      ],
+      "start": "坐正，雙手放在大腿上。",
+      "steps": [
+        "上半身慢慢轉向旁邊。",
+        "停一下。",
+        "慢慢轉回來。"
+      ]
+    },
+    {
+      "id": "seated-marching",
+      "version": 1,
+      "name": "坐姿抬膝踏步",
+      "spokenName": "坐著踏步",
+      "view": "front",
+      "input": "pose",
+      "laterality": "alternating",
+      "metric": "kneeLift",
+      "unit": "比例",
+      "recordLabel": "次數、節奏、左右對稱",
+      "defaultTarget": 0.1,
+      "fallbackRest": 0,
+      "maxTarget": 0.35,
+      "judged": true,
+      "reliability": "高",
+      "lifeMeaning": "行走、上下樓梯",
+      "standingPermit": false,
+      "regions": [
+        "hip",
+        "knee"
+      ],
+      "compensations": [
+        {
+          "id": "trunkLean",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練把腳抬起來。",
+        "走路、上樓梯會用到。"
+      ],
+      "start": "坐正，手扶著椅子。",
+      "steps": [
+        "一隻腳慢慢抬起來。",
+        "停一下。",
+        "慢慢放下來。"
+      ]
+    },
+    {
+      "id": "fist-open-close",
+      "version": 1,
+      "name": "握拳張開",
+      "spokenName": "動動手指",
+      "view": "frontNear",
+      "input": "hand",
+      "laterality": "bilateral",
+      "metric": "handOpenness",
+      "unit": "比例",
+      "recordLabel": "次數、張開幅度",
+      "defaultTarget": 1.75,
+      "fallbackRest": 1.1,
+      "maxTarget": 2.2,
+      "judged": false,
+      "reliability": "中",
+      "lifeMeaning": "抓握",
+      "standingPermit": false,
+      "regions": [
+        "hand"
+      ],
+      "compensations": [],
+      "purpose": [
+        "這個動作練手指張開。",
+        "拿東西會用到。"
+      ],
+      "start": "雙手放在桌上，手心朝上。",
+      "steps": [
+        "手指慢慢張開。",
+        "停一下。",
+        "慢慢握起來。"
+      ]
+    },
+    {
+      "id": "arm-flexion",
+      "version": 1,
+      "name": "坐姿雙手前舉",
+      "spokenName": "雙手前舉",
+      "view": "side",
+      "input": "pose",
+      "laterality": "single",
+      "metric": "armElevation",
+      "unit": "度",
+      "recordLabel": "肩屈曲峰值",
+      "defaultTarget": 90,
+      "fallbackRest": 15,
+      "maxTarget": 160,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "拿高處的物品",
+      "standingPermit": false,
+      "regions": [
+        "shoulder"
+      ],
+      "compensations": [
+        {
+          "id": "shrug",
+          "shadow": false
+        },
+        {
+          "id": "trunkBack",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練把手舉高。",
+        "拿櫃子上的東西會用到。"
+      ],
+      "start": "坐正，雙手放在大腿上。",
+      "steps": [
+        "手慢慢往前舉高。",
+        "停一下。",
+        "慢慢放下來。"
+      ]
+    },
+    {
+      "id": "elbow-flexion",
+      "version": 1,
+      "name": "肘屈伸",
+      "spokenName": "手肘彎一彎",
+      "view": "side",
+      "input": "pose",
+      "laterality": "single",
+      "metric": "elbowFlexion",
+      "unit": "度",
+      "recordLabel": "次數與節奏",
+      "defaultTarget": 110,
+      "fallbackRest": 15,
+      "maxTarget": 150,
+      "judged": true,
+      "reliability": "低",
+      "lifeMeaning": "進食",
+      "standingPermit": false,
+      "regions": [
+        "elbow"
+      ],
+      "compensations": [
+        {
+          "id": "shoulderForward",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練手肘彎起來。",
+        "吃飯時會用到。"
+      ],
+      "start": "坐正，手臂放在身體旁邊。",
+      "steps": [
+        "手慢慢彎到肩膀。",
+        "停一下。",
+        "慢慢伸直。"
+      ]
+    },
+    {
+      "id": "forward-reach",
+      "version": 1,
+      "name": "坐姿向前伸手",
+      "spokenName": "往前伸手",
+      "view": "side",
+      "input": "pose",
+      "laterality": "single",
+      "metric": "forwardReach",
+      "unit": "比例",
+      "recordLabel": "伸手距離（以軀幹長度為單位）",
+      "defaultTarget": 0.8,
+      "fallbackRest": 0.15,
+      "maxTarget": 1.3,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "拿桌上的物品",
+      "standingPermit": false,
+      "regions": [
+        "shoulder",
+        "elbow",
+        "trunk"
+      ],
+      "compensations": [
+        {
+          "id": "trunkForward",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練把手伸出去。",
+        "拿桌上的東西會用到。"
+      ],
+      "start": "坐正，背靠著椅背。",
+      "steps": [
+        "手慢慢往前伸。",
+        "停一下。",
+        "慢慢收回來。"
+      ]
+    },
+    {
+      "id": "knee-extension",
+      "version": 1,
+      "name": "坐姿膝伸直",
+      "spokenName": "把腳伸直",
+      "view": "side",
+      "input": "pose",
+      "laterality": "single",
+      "metric": "kneeExtension",
+      "unit": "度",
+      "recordLabel": "膝伸直幅度",
+      "defaultTarget": 155,
+      "fallbackRest": 95,
+      "maxTarget": 180,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "站起、行走",
+      "standingPermit": false,
+      "regions": [
+        "knee"
+      ],
+      "compensations": [
+        {
+          "id": "trunkBack",
+          "shadow": false
+        }
+      ],
+      "purpose": [
+        "這個動作練大腿的力氣。",
+        "站起來、走路會用到。"
+      ],
+      "start": "坐正，手扶著椅子。",
+      "steps": [
+        "一隻腳慢慢伸直。",
+        "停一下。",
+        "慢慢放下來。"
+      ]
+    },
+    {
+      "id": "sit-to-stand",
+      "version": 1,
+      "name": "坐到站",
+      "spokenName": "站起來再坐下",
+      "view": "side",
+      "input": "pose",
+      "laterality": "single",
+      "metric": "standUp",
+      "unit": "度",
+      "recordLabel": "次數、每次時間",
+      "defaultTarget": 160,
+      "fallbackRest": 95,
+      "maxTarget": 180,
+      "judged": true,
+      "reliability": "中",
+      "lifeMeaning": "起身、如廁",
+      "standingPermit": true,
+      "regions": [
+        "hip",
+        "knee",
+        "trunk"
+      ],
+      "compensations": [
+        {
+          "id": "trunkBack",
+          "shadow": true
+        }
+      ],
+      "purpose": [
+        "這個動作練站起來。",
+        "起身、上廁所會用到。"
+      ],
+      "start": "雙腳往後收，身體往前。",
+      "steps": [
+        "鼻子超過腳尖，站起來。",
+        "站穩。",
+        "慢慢坐，不要用跌的。"
+      ]
+    }
+  ],
+  "params": [
+    {
+      "key": "handRaise.holdMs",
+      "label": "舉手確認需維持的時間",
+      "value": 2000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "頁面規格 1.2",
+      "min": 1000,
+      "max": 4000
+    },
+    {
+      "key": "prompt.waitMs",
+      "label": "提問後等待回應的時間",
+      "value": 6000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 4000,
+      "max": 15000
+    },
+    {
+      "key": "prompt.maxAsks",
+      "label": "同一題最多問幾次",
+      "value": 2,
+      "unit": "次",
+      "status": "assumption",
+      "source": "頁面規格 1.2",
+      "min": 1,
+      "max": 3
+    },
+    {
+      "key": "plan.autoAdvanceMs",
+      "label": "今日計畫頁自動前進的時間",
+      "value": 8000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "頁面規格 2.3",
+      "min": 5000,
+      "max": 20000
+    },
+    {
+      "key": "checkin.wrongPersonMs",
+      "label": "報到頁沒有人確認時回到待機的時間",
+      "value": 20000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "頁面規格 2.7",
+      "min": 10000,
+      "max": 60000
+    },
+    {
+      "key": "quality.minVisibility",
+      "label": "關鍵點可用的最低信心值",
+      "value": 0.55,
+      "unit": "",
+      "status": "assumption",
+      "source": "PRD 10.3",
+      "min": 0.3,
+      "max": 0.9
+    },
+    {
+      "key": "quality.unclearAfterMs",
+      "label": "看不清楚多久後暫停計次",
+      "value": 2000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 10.5",
+      "min": 1000,
+      "max": 5000
+    },
+    {
+      "key": "quality.voiceAfterMs",
+      "label": "看不清楚多久後加一句語音",
+      "value": 5000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 10.5",
+      "min": 3000,
+      "max": 10000
+    },
+    {
+      "key": "quality.absentNotifyMs",
+      "label": "離開畫面多久後通知人員",
+      "value": 20000,
+      "unit": "毫秒",
+      "status": "clinician",
+      "source": "PRD 10.4",
+      "min": 10000,
+      "max": 60000
+    },
+    {
+      "key": "quality.followAlongAfter",
+      "label": "同一次訓練第幾次看不清楚後改為跟做模式",
+      "value": 3,
+      "unit": "次",
+      "status": "assumption",
+      "source": "PRD 10.5",
+      "min": 2,
+      "max": 5
+    },
+    {
+      "key": "quality.minBrightness",
+      "label": "畫面平均亮度下限（0 至 255）",
+      "value": 60,
+      "unit": "",
+      "status": "assumption",
+      "source": "PRD 9.1",
+      "min": 30,
+      "max": 120
+    },
+    {
+      "key": "calibration.neutralMs",
+      "label": "記錄中立姿勢的時間",
+      "value": 3000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 9.1",
+      "min": 2000,
+      "max": 5000
+    },
+    {
+      "key": "calibration.maxAttempts",
+      "label": "站位校準最多嘗試幾次後改為跟做模式",
+      "value": 3,
+      "unit": "次",
+      "status": "assumption",
+      "source": "頁面規格 2.3",
+      "min": 2,
+      "max": 5
+    },
+    {
+      "key": "rep.achievedRatio",
+      "label": "達標：峰值達個人目標的比例",
+      "value": 0.9,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 0.7,
+      "max": 1
+    },
+    {
+      "key": "rep.nearRatio",
+      "label": "接近：峰值達個人目標的比例",
+      "value": 0.7,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 0.5,
+      "max": 0.9
+    },
+    {
+      "key": "rep.attemptRatio",
+      "label": "算作一下的最低幅度",
+      "value": 0.35,
+      "unit": "",
+      "status": "assumption",
+      "source": "開發時新增",
+      "min": 0.2,
+      "max": 0.6
+    },
+    {
+      "key": "rep.restRatio",
+      "label": "回到起始姿勢的幅度",
+      "value": 0.15,
+      "unit": "",
+      "status": "assumption",
+      "source": "開發時新增",
+      "min": 0.05,
+      "max": 0.3
+    },
+    {
+      "key": "rep.minDurationMs",
+      "label": "一下的最短時間",
+      "value": 700,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "開發時新增",
+      "min": 300,
+      "max": 2000
+    },
+    {
+      "key": "rep.maxDurationMs",
+      "label": "一下的最長時間",
+      "value": 20000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "開發時新增",
+      "min": 8000,
+      "max": 60000
+    },
+    {
+      "key": "tempo.upMs",
+      "label": "節奏：上",
+      "value": 3000,
+      "unit": "毫秒",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 1500,
+      "max": 6000
+    },
+    {
+      "key": "tempo.holdMs",
+      "label": "節奏：停",
+      "value": 1000,
+      "unit": "毫秒",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 0,
+      "max": 5000
+    },
+    {
+      "key": "tempo.downMs",
+      "label": "節奏：下",
+      "value": 3000,
+      "unit": "毫秒",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 1500,
+      "max": 6000
+    },
+    {
+      "key": "tempo.tooFastRatio",
+      "label": "明顯太快：一下的時間低於建議節奏的比例",
+      "value": 0.5,
+      "unit": "",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 0.3,
+      "max": 0.8
+    },
+    {
+      "key": "notFollowing.afterDemoMs",
+      "label": "示範後多久沒有動作算沒跟上",
+      "value": 8000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 5000,
+      "max": 20000
+    },
+    {
+      "key": "feedback.maxCorrectionsPerMin",
+      "label": "每分鐘糾正語音上限",
+      "value": 2,
+      "unit": "句",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 1,
+      "max": 4
+    },
+    {
+      "key": "feedback.minGapMs",
+      "label": "兩句語音的最短間隔",
+      "value": 8000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 4000,
+      "max": 20000
+    },
+    {
+      "key": "feedback.cueCooldownMs",
+      "label": "同一提示的冷卻時間",
+      "value": 20000,
+      "unit": "毫秒",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 10000,
+      "max": 60000
+    },
+    {
+      "key": "feedback.persistWindow",
+      "label": "持續性判斷看最近幾下",
+      "value": 3,
+      "unit": "下",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 2,
+      "max": 5
+    },
+    {
+      "key": "feedback.persistCount",
+      "label": "其中幾下出現才提示",
+      "value": 2,
+      "unit": "下",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 1,
+      "max": 5
+    },
+    {
+      "key": "feedback.praiseEarlySessions",
+      "label": "前幾次訓練每組都稱讚",
+      "value": 3,
+      "unit": "次",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "feedback.praiseEverySets",
+      "label": "之後每幾組稱讚一次",
+      "value": 2,
+      "unit": "組",
+      "status": "assumption",
+      "source": "PRD 10.4",
+      "min": 1,
+      "max": 5
+    },
+    {
+      "key": "rest.betweenSetsMs",
+      "label": "組間休息",
+      "value": 30000,
+      "unit": "毫秒",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 15000,
+      "max": 120000
+    },
+    {
+      "key": "rest.fatigueExtraMs",
+      "label": "偵測到變慢時多休息",
+      "value": 15000,
+      "unit": "毫秒",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 0,
+      "max": 60000
+    },
+    {
+      "key": "fatigue.slowdownRatio",
+      "label": "變慢：一下的時間比前幾下長出的比例",
+      "value": 0.4,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 0.2,
+      "max": 1
+    },
+    {
+      "key": "session.maxMinutes",
+      "label": "單次訓練時間上限",
+      "value": 15,
+      "unit": "分鐘",
+      "status": "clinician",
+      "source": "PRD 10.4",
+      "min": 5,
+      "max": 30
+    },
+    {
+      "key": "downgrade.afterSetsBelow",
+      "label": "連續幾組未達後降一階",
+      "value": 2,
+      "unit": "組",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 1,
+      "max": 4
+    },
+    {
+      "key": "downgrade.targetFactor",
+      "label": "降一階時目標幅度乘上的比例",
+      "value": 0.85,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 9.2",
+      "min": 0.6,
+      "max": 0.95
+    },
+    {
+      "key": "comp.shrug.yellow",
+      "label": "聳肩（黃）：肩到耳的距離縮短比例",
+      "value": 0.22,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.1,
+      "max": 0.5
+    },
+    {
+      "key": "comp.shrug.red",
+      "label": "聳肩（紅）：肩到耳的距離縮短比例",
+      "value": 0.38,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.2,
+      "max": 0.7
+    },
+    {
+      "key": "comp.trunkLean.yellow",
+      "label": "軀幹側傾（黃）",
+      "value": 8,
+      "unit": "度",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 3,
+      "max": 20
+    },
+    {
+      "key": "comp.trunkLean.red",
+      "label": "軀幹側傾（紅）",
+      "value": 15,
+      "unit": "度",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 6,
+      "max": 35
+    },
+    {
+      "key": "comp.headDown.yellow",
+      "label": "低頭（黃）：鼻到肩的高度縮短比例",
+      "value": 0.25,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.1,
+      "max": 0.5
+    },
+    {
+      "key": "comp.headDown.red",
+      "label": "低頭（紅）：鼻到肩的高度縮短比例",
+      "value": 0.45,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.2,
+      "max": 0.8
+    },
+    {
+      "key": "comp.trunkRotation.yellow",
+      "label": "軀幹旋轉（黃）：肩寬縮短比例",
+      "value": 0.15,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.05,
+      "max": 0.4
+    },
+    {
+      "key": "comp.trunkRotation.red",
+      "label": "軀幹旋轉（紅）：肩寬縮短比例",
+      "value": 0.3,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.1,
+      "max": 0.6
+    },
+    {
+      "key": "comp.hipLift.yellow",
+      "label": "臀部離開椅面（黃）：髖上移占軀幹長度的比例",
+      "value": 0.06,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.02,
+      "max": 0.2
+    },
+    {
+      "key": "comp.hipLift.red",
+      "label": "臀部離開椅面（紅）：髖上移占軀幹長度的比例",
+      "value": 0.12,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 0.04,
+      "max": 0.3
+    },
+    {
+      "key": "comp.trunkPitch.yellow",
+      "label": "軀幹前後傾（黃，側面鏡位）",
+      "value": 10,
+      "unit": "度",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 4,
+      "max": 25
+    },
+    {
+      "key": "comp.trunkPitch.red",
+      "label": "軀幹前後傾（紅，側面鏡位）",
+      "value": 20,
+      "unit": "度",
+      "status": "clinician",
+      "source": "PRD 10.2",
+      "min": 8,
+      "max": 40
+    },
+    {
+      "key": "comp.shoulderForward.yellow",
+      "label": "肩前突（黃，側面鏡位）：肩前移占軀幹長度的比例",
+      "value": 0.08,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 9.3",
+      "min": 0.03,
+      "max": 0.25
+    },
+    {
+      "key": "comp.shoulderForward.red",
+      "label": "肩前突（紅，側面鏡位）：肩前移占軀幹長度的比例",
+      "value": 0.15,
+      "unit": "",
+      "status": "clinician",
+      "source": "PRD 9.3",
+      "min": 0.06,
+      "max": 0.4
+    },
+    {
+      "key": "data.poseSeriesRetentionDays",
+      "label": "骨架關鍵點序列保留天數",
+      "value": 90,
+      "unit": "天",
+      "status": "assumption",
+      "source": "開發前決策 題 11",
+      "min": 7,
+      "max": 365
+    },
+    {
+      "key": "family.rememberDeviceDays",
+      "label": "家屬裝置記住的天數",
+      "value": 30,
+      "unit": "天",
+      "status": "assumption",
+      "source": "開發前決策 題 9",
+      "min": 1,
+      "max": 180
+    }
+  ]
+}

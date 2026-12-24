@@ -2,7 +2,7 @@ import { ArrowLeft, Camera, Play, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { requireExercise, type ExerciseId } from '@/core/exercises'
-import { CameraPoseSource } from '@/perception/cameraSource'
+import { CameraPoseSource, WAITING_FOR_CAMERA } from '@/perception/cameraSource'
 import { NoPictureSource } from '@/perception/noPictureSource'
 import { homeActor, ReplayPoseSource } from '@/perception/replaySource'
 import type { PoseSource } from '@/perception/source'
@@ -200,7 +200,7 @@ export function DemoFlow() {
     if (kind !== 'camera' || runtime || after) return
     const source = new CameraPoseSource({ model: 'lite' })
     warm.current = source
-    const off = source.onStatus((s) => setCamera(s))
+    const off = source.onStatus((s) => setCamera(s === 'starting' && source.detail === WAITING_FOR_CAMERA ? 'asking' : s))
     void source.start()
     return () => {
       off()
@@ -245,7 +245,7 @@ export function DemoFlow() {
       />
     )
 
-  const cameraLine = camera === 'running' ? '鏡頭已經準備好' : camera === 'denied' ? '鏡頭沒有得到許可，可以改用模擬人形' : camera === 'noCamera' ? '找不到鏡頭，可以改用模擬人形' : camera === 'modelMissing' ? '這台裝置還沒有安裝辨識模型，可以改用模擬人形' : camera === 'error' ? '鏡頭出了問題，可以改用模擬人形' : '正在打開鏡頭'
+  const cameraLine = camera === 'running' ? '鏡頭已經準備好' : camera === 'denied' ? '鏡頭沒有得到許可，可以改用模擬人形' : camera === 'noCamera' ? '找不到鏡頭，可以改用模擬人形' : camera === 'modelMissing' ? '這台裝置還沒有安裝辨識模型，可以改用模擬人形' : camera === 'error' ? '鏡頭出了問題，可以改用模擬人形' : camera === 'asking' ? '瀏覽器正在問要不要讓這個網頁使用鏡頭，請在畫面上方按「允許」' : '正在打開鏡頭'
   return (
     <main className="hm-page">
       <header className="hm-top">

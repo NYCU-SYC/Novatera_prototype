@@ -36,6 +36,8 @@ export interface PostureCoachStats {
   refused: number
   /** An answer came back but the director did not say it (something else was being said, too soon, stopped). */
   held: number
+  /** An answer came back about something the rules do not see, and was not said. Worth reading: either side may be wrong. */
+  rulesDisagreed: number
   /** The answer came too late to be about what the person is doing. */
   stale: number
   /** No usable answer: the model did not reply in time, or the request failed. */
@@ -46,11 +48,15 @@ export interface PostureCoachStats {
   latencies: number[]
 }
 
-/** A reminder that arrives later than this is about a movement that is over. */
-const STALE_MS = 6000
+/**
+ * A reminder that arrives later than this is dropped unheard. A small model on a laptop takes several
+ * seconds for each new picture (about seven, measured on a MacBook Air M5), so the limit is generous; what
+ * keeps a late answer honest is the director's check that the rules still see the same problem.
+ */
+const STALE_MS = 12_000
 
 export class PostureCoach {
-  readonly stats: PostureCoachStats = { asked: 0, saidByModel: 0, saidFixed: 0, nothingToSay: 0, refused: 0, held: 0, stale: 0, failed: 0, lastMs: null, lastRejected: null, latencies: [] }
+  readonly stats: PostureCoachStats = { asked: 0, saidByModel: 0, saidFixed: 0, nothingToSay: 0, refused: 0, held: 0, rulesDisagreed: 0, stale: 0, failed: 0, lastMs: null, lastRejected: null, latencies: [] }
   private readonly policy = new CoachPolicy()
   private warmed = false
 
@@ -117,8 +123,9 @@ export class PostureCoach {
           this.stats.stale += 1
           return
         }
-        const said = this.runtime.coach({ source: reply.source, issue: reply.issue, text: reply.advice })
-        if (!said) this.stats.held += 1
+        const outcome = this.runtime.coach({ source: reply.source, issue: reply.issue, text: reply.advice })
+        if (outcome === 'rulesDisagree') this.stats.rulesDisagreed += 1
+        else if (outcome !== 'said') this.stats.held += 1
         else if (reply.source === 'vlm') this.stats.saidByModel += 1
         else this.stats.saidFixed += 1
       })

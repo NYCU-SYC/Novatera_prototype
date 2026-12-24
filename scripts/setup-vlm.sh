@@ -101,30 +101,41 @@ p.write_text(s, encoding="utf-8")
 print("已寫入 NOVATERA_VLM_BASE_URL 與 NOVATERA_VLM_MODEL")
 PYEOF
 
-say "== 5/5 量測延遲（三次，第一次包含把模型載入記憶體）=="
+say "== 5/5 量測延遲（每次都用不同的圖片；第一次另外包含把模型載入記憶體）=="
 CHOSEN="${CHOSEN}" BASE="${BASE}" "${PY}" - <<'PYEOF' 2>&1 | tee -a "${LOG}"
 import base64, json, os, pathlib, time, urllib.request
-img = pathlib.Path("docs/screenshots/station-07-training.jpg")
-if not img.exists():
+# A picture the model has already seen is answered from its cache in a fraction of a second, which says
+# nothing about a live camera, where every picture is new. So every request here uses a different picture.
+shots = sorted(pathlib.Path("docs/screenshots").glob("station-*.jpg"))[:5]
+if len(shots) < 2:
     print("找不到測試用的圖片，略過量測。")
     raise SystemExit(0)
-data = base64.b64encode(img.read_bytes()).decode()
-payload = {
-    "model": os.environ["CHOSEN"], "max_tokens": 80, "temperature": 0, "stream": False,
-    "messages": [{"role": "user", "content": [
-        {"type": "text", "text": '畫面右邊是一個人形。他的雙手是舉起來還是放下？只回答一個 JSON 物件：{"arms": "up" 或 "down"}'},
-        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + data}},
-    ]}],
-}
-for i in range(3):
+times = []
+for i, img in enumerate(shots):
+    data = base64.b64encode(img.read_bytes()).decode()
+    payload = {
+        "model": os.environ["CHOSEN"], "max_tokens": 64, "temperature": 0, "stream": False,
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": '這張畫面裡有沒有人形？只回答一個 JSON 物件：{"person": true 或 false}'},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + data}},
+        ]}],
+    }
     t0 = time.time()
     try:
         req = urllib.request.Request(os.environ["BASE"] + "/v1/chat/completions", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=180) as r:
             text = json.loads(r.read())["choices"][0]["message"]["content"]
-        print(f"第 {i + 1} 次：{time.time() - t0:.1f} 秒，回答：{text.strip()[:80]}")
+        dt = time.time() - t0
+        if i > 0:
+            times.append(dt)
+        print(f"第 {i + 1} 張{'（含載入模型）' if i == 0 else ''}：{dt:.1f} 秒，回答：{text.strip()[:60]}")
     except Exception as e:  # noqa: BLE001
-        print(f"第 {i + 1} 次失敗：{e}")
+        print(f"第 {i + 1} 張失敗：{e}")
+if times:
+    times.sort()
+    print(f"每看一張新畫面大約需要 {times[len(times) // 2]:.1f} 秒（中位數）。")
+    print("超過 3 秒的話，提醒會在動作做完一兩下之後才出現；可以改用較小的模型再量一次，例如：")
+    print("    bash scripts/setup-vlm.sh qwen3-vl:2b")
 PYEOF
 
 say ""

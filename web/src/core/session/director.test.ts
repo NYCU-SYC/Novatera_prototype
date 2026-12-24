@@ -268,46 +268,65 @@ describe('check-in', () => {
 })
 
 describe('posture reminders from the AI coach', () => {
-  const advice = { source: 'vlm' as const, issue: 'comp:trunkLean', text: '身體坐正一點，不要往旁邊歪。' }
+  const short = { source: 'vlm' as const, issue: 'amplitude', text: '手再慢慢舉高一點。' }
 
-  it('says a reminder during a counted exercise, shows whose words they are, and keeps them for the therapist', async () => {
+  /** One counted repetition that stops well short of the target, so the rules themselves see "not high enough". */
+  const shortRep = (h: Harness) => h.armReps(1, 45)
+
+  it('says a reminder the rules agree with, shows whose words they are, and keeps them for the therapist', async () => {
     const h = new Harness()
     await toTraining(h)
-    await h.run(2500)
-    expect(h.director.coach(advice)).toBe(true)
+    await shortRep(h)
+    await h.run(1500)
+    expect(h.director.coach(short)).toBe('said')
     await h.run(100)
-    expect(h.spoken.at(-1)).toBe(advice.text)
-    expect(h.director.view.exercise?.coach).toEqual({ text: advice.text, source: 'vlm' })
+    expect(h.spoken.at(-1)).toBe(short.text)
+    expect(h.director.view.exercise?.coach).toEqual({ text: short.text, source: 'vlm' })
     // Not again straight away, however many answers come back from the model.
     await h.run(3000)
-    expect(h.director.coach({ ...advice, text: '肩膀放鬆。' })).toBe(false)
+    expect(h.director.coach({ ...short, text: '手再高一點點。' })).toBe('notNow')
     // After the gap, the next one is said; the first is no longer on screen.
     await h.run(6000)
     expect(h.director.view.exercise?.coach).toBeNull()
-    expect(h.director.coach({ source: 'rule', issue: 'comp:shrug', text: '肩膀放鬆，不要聳起來。' })).toBe(true)
+    expect(h.director.coach({ source: 'rule', issue: 'amplitude', text: '差一點點，手再高一點。' })).toBe('said')
     // Finish the session and read the record: both sentences are there, word for word, with their source.
     h.director.staff({ type: 'endToday' })
     await h.until(() => h.record !== undefined, REST_POSE, 120_000)
     const said = h.record!.events.filter((e) => e.type === 'coach')
     expect(said.map((e) => (e.type === 'coach' ? [e.source, e.issue, e.text] : null))).toEqual([
-      ['vlm', 'comp:trunkLean', advice.text],
-      ['rule', 'comp:shrug', '肩膀放鬆，不要聳起來。'],
+      ['vlm', 'amplitude', short.text],
+      ['rule', 'amplitude', '差一點點，手再高一點。'],
     ])
+  })
+
+  it('does not say what the rules do not see', async () => {
+    const h = new Harness()
+    await toTraining(h)
+    // A full repetition, sitting straight: nothing for the rules to remark on.
+    await h.armReps(1)
+    await h.run(1500)
+    // The model may be right or wrong; either way its late, unconfirmed remark is not passed on.
+    expect(h.director.coach(short)).toBe('rulesDisagree')
+    expect(h.director.coach({ source: 'vlm', issue: 'comp:trunkLean', text: '身體坐正一點。' })).toBe('rulesDisagree')
+    expect(h.director.coach({ source: 'vlm', issue: 'made-up', text: '肩膀放鬆。' })).toBe('rulesDisagree')
+    expect(h.spoken).not.toContain(short.text)
   })
 
   it('stays silent outside a counted exercise, over other speech, and when the person has stopped', async () => {
     const h = new Harness()
-    expect(h.director.coach(advice)).toBe(false) // standby
+    expect(h.director.coach(short)).toBe('notNow') // standby
     h.start()
     await h.run(800)
-    expect(h.director.coach(advice)).toBe(false) // check-in
+    expect(h.director.coach(short)).toBe('notNow') // check-in
     await toTrainingFrom(h)
-    // Something has just been said ("開始。"): the coach does not talk over it or on its heels.
-    expect(h.director.coach(advice)).toBe(false)
-    await h.run(2500)
+    await shortRep(h)
+    // The rules have just said something about that repetition, or are about to: the coach does not talk over it.
+    await h.run(200)
+    const first = h.director.coach(short)
+    expect(['notNow', 'said']).toContain(first)
+    await h.run(9000)
     h.director.button('stop')
-    expect(h.director.coach(advice)).toBe(false) // stopped: only the stop screen speaks
-    expect(h.spoken).not.toContain(advice.text)
+    expect(h.director.coach(short)).toBe('notNow') // stopped: only the stop screen speaks
   })
 
   it('does not ask for anything while the person is past the therapist’s safe range', async () => {
@@ -317,7 +336,7 @@ describe('posture reminders from the AI coach', () => {
     await toTrainingFrom(h)
     await h.run(2500)
     await h.until((x) => x.director.view.exercise?.guide?.fix === 'safeMax', { leftArm: 120, rightArm: 120 }, 4000)
-    expect(h.director.coach({ source: 'vlm', issue: 'amplitude', text: '手再舉高一點。' })).toBe(false)
+    expect(h.director.coach({ source: 'vlm', issue: 'amplitude', text: '手再舉高一點。' })).toBe('notNow')
   })
 })
 

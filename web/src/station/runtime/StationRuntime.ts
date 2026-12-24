@@ -3,6 +3,7 @@ import type { Params } from '@/core/params'
 import type { PoseFrame } from '@/core/pose/types'
 import {
   SessionDirector,
+  type CoachOutcome,
   type DirectorEffect,
   type SessionContext,
   type StaffCommand,
@@ -159,10 +160,10 @@ export class StationRuntime {
   }
 
   /** A posture reminder from the AI coach; the director decides whether it is said. */
-  coach(advice: { source: 'vlm' | 'rule'; issue: string; text: string }): boolean {
-    const said = this.director.coach(advice)
-    if (said) this.publish()
-    return said
+  coach(advice: { source: 'vlm' | 'rule'; issue: string; text: string }): CoachOutcome {
+    const outcome = this.director.coach(advice)
+    if (outcome === 'said') this.publish()
+    return outcome
   }
 
   /** A touch or click on an answer on the question page. */

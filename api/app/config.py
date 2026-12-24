@@ -37,8 +37,9 @@ class Settings(BaseSettings):
     # picture cannot leave the building by a configuration mistake. scripts/setup-vlm.sh fills these in.
     vlm_base_url: str = ""
     vlm_model: str = ""
-    # A posture reminder that arrives later than this is about a movement that is already over.
-    vlm_timeout_s: float = 8.0
+    # How long to wait for the model's answer about one still. A small model on a laptop needs several
+    # seconds for each new picture; past this the question is given up and nothing is said.
+    vlm_timeout_s: float = 12.0
 
     pose_series_retention_days: int = 90
     family_remember_days: int = 30

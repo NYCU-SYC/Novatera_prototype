@@ -76,8 +76,10 @@ async function runUntil(pred, what, limitMs = 1_800_000, stepMs = 500) {
 }
 const start = (name) => staff(`/stations/${sid}/start`, 'POST', { clientId: byName(name).id })
 const openAlerts = async () => (await staff('/alerts')).body.alerts.map((a) => a.code)
-const sessionsOf = async (name) => (await therapist(`/clients/${byName(name).id}/sessions`)).body.sessions.length
+// The newest session on file for a person. (A count would not do: the list is capped.)
+const sessionsOf = async (name) => (await therapist(`/clients/${byName(name).id}/sessions?limit=1`)).body.sessions[0]?.id ?? null
 
+if (!process.env.ONLY_SOAK) {
 // ------------------------------------------------------------------ 1. a station page that is not in front
 step('1. station page not in front')
 await setHidden(true)
@@ -120,18 +122,24 @@ let arrived = false
 for (let i = 0; i < 60 && !arrived; i++) {
   await station.clock.runFor(2000)
   await new Promise((r) => setTimeout(r, 500))
-  arrived = (await sessionsOf('王伯伯')) === before + 1
+  arrived = (await sessionsOf('王伯伯')) !== before
 }
 check(arrived, 'the record reaches the server once the network is back')
 const again = await station.evaluate(() => /\d+ 筆/.test(document.body.innerText))
 check(!again, 'and the station no longer shows anything waiting')
 
+}
 // ------------------------------------------------------------------ 3. three sessions in a row
 step('3. three sessions in a row on one station')
-const sample = () => station.evaluate(async () => {
-  if (window.gc) { window.gc(); await new Promise((r) => setTimeout(r, 50)); window.gc() }
-  return { heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), nodes: document.querySelectorAll('*').length, canvases: document.querySelectorAll('canvas').length, videos: document.querySelectorAll('video').length }
-})
+const cdp = await ctx.newCDPSession(station)
+await cdp.send('Performance.enable')
+const sample = async () => {
+  await cdp.send('HeapProfiler.collectGarbage')
+  const { metrics } = await cdp.send('Performance.getMetrics')
+  const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]))
+  const dom = await station.evaluate(() => ({ nodes: document.querySelectorAll('*').length, canvases: document.querySelectorAll('canvas').length, videos: document.querySelectorAll('video').length }))
+  return { heapMB: +(m.JSHeapUsedSize / 1048576).toFixed(1), listeners: m.JSEventListeners, ...dom }
+}
 const samples = []
 for (const name of ['陳奶奶', '林伯伯', '吳奶奶']) {
   // The closing pages are shown first; wait for the station to be free.
@@ -150,7 +158,7 @@ for (const name of ['陳奶奶', '林伯伯', '吳奶奶']) {
   for (let i = 0; i < 40 && !saved; i++) {
     await station.clock.runFor(1500)
     await new Promise((r) => setTimeout(r, 300))
-    saved = (await sessionsOf(name)) === count + 1
+    saved = (await sessionsOf(name)) !== count
   }
   check(saved, `${name}: record saved`)
   // Let the closing pages time out so the station is back to idle before measuring.
@@ -161,6 +169,7 @@ for (const name of ['陳奶奶', '林伯伯', '吳奶奶']) {
 const growth = (samples[2].heapMB - samples[1].heapMB) / samples[1].heapMB
 check(samples[2].nodes <= samples[0].nodes * 1.1, `the page is no larger after three sessions (${samples.map((s) => s.nodes).join(' → ')} elements)`)
 check(growth < 0.25, `memory is steady between the second and third session (${samples.map((s) => s.heapMB).join(' → ')} MB)`)
+check(samples[2].listeners <= samples[0].listeners * 1.2, `event listeners are not piling up (${samples.map((s) => s.listeners).join(' → ')})`)
 check(samples.every((s) => s.videos <= 1), 'no stray video elements')
 
 console.log('console errors', errors.length, errors.slice(0, 5))

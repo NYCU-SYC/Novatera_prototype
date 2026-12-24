@@ -148,6 +148,14 @@ export interface StationView {
   weekStamps: boolean[]
 }
 
+/** What became of a posture reminder handed to the director. */
+export type CoachOutcome =
+  | 'said'
+  /** Not the moment: something else is being said, too soon after the last one, stopped, unclear, not a counted exercise. */
+  | 'notNow'
+  /** The rules do not see what the reminder is about. */
+  | 'rulesDisagree'
+
 export type StaffCommand =
   | { type: 'confirmIdentity' }
   | { type: 'answer'; value: 'yes' | 'pain' | 'mild' | 'severe' | 'none' | 'some' | 'very' }
@@ -229,6 +237,8 @@ const COOLDOWN: readonly FollowSegment[] = [
  * an elder should hear at most one of these every several seconds, and never
  * on the heels of something else that was just said.
  */
+/** At or above this fraction of the target a repetition counts as having got there, for the purpose of "a little more". */
+const AT_TARGET = 0.95
 const COACH_MIN_GAP_MS = 8000
 const COACH_QUIET_BEFORE_MS = 1200
 const COACH_SHOW_MS = 6000
@@ -474,26 +484,39 @@ export class SessionDirector {
    *
    * It is the director, not the model, that decides whether the person hears
    * it. It is said only during a counted exercise, with the picture clear,
-   * when nothing else is being said or has just been said, not too soon
-   * after the last one, and never when the person is past the therapist's
-   * safe range (then only "that is enough" may be said, and the rules say
-   * it). Returns whether it was said.
+   * when the rules see the same problem, when nothing else is being said or
+   * has just been said, not too soon after the last one, and never when the
+   * person is past the therapist's safe range (then only "that is enough"
+   * may be said, and the rules say it). Returns what became of it.
    */
-  coach(advice: { source: 'vlm' | 'rule'; issue: string; text: string }): boolean {
+  coach(advice: { source: 'vlm' | 'rule'; issue: string; text: string }): CoachOutcome {
     const t = this.deps.now()
     const def = this.currentDef()
-    if (!def || this.stage !== 'training' || this.phase !== 'go' || this.overlay || this.followAlong) return false
-    if (this.clarityStage !== 'clear' && this.clarityStage !== 'grace') return false
-    if (this.live.guide?.fix === 'safeMax') return false
-    if (t - this.coachAt < COACH_MIN_GAP_MS) return false
+    if (!def || this.stage !== 'training' || this.phase !== 'go' || this.overlay || this.followAlong) return 'notNow'
+    if (this.clarityStage !== 'clear' && this.clarityStage !== 'grace') return 'notNow'
+    if (this.live.guide?.fix === 'safeMax') return 'notNow'
+    // The model takes seconds to answer. What it saw may no longer be so, and it can be wrong about what
+    // it saw. Its sentence is said only if the rules, now or in the repetition just done, see the same thing.
+    if (!this.rulesAgree(advice.issue)) return 'rulesDisagree'
+    if (t - this.coachAt < COACH_MIN_GAP_MS) return 'notNow'
     const speech = this.deps.speech.state
-    if (speech.idleSince === null || t - speech.idleSince < COACH_QUIET_BEFORE_MS) return false
+    if (speech.idleSince === null || t - speech.idleSince < COACH_QUIET_BEFORE_MS) return 'notNow'
     this.coachAt = t
     this.coachLine = { text: advice.text, source: advice.source, until: t + COACH_SHOW_MS }
     this.events.push({ type: 'coach', t, exerciseId: def.id, source: advice.source, issue: advice.issue, text: advice.text })
     this.sayText(advice.text, 'feedback')
     this.changed()
-    return true
+    return 'said'
+  }
+
+  /** Whether the rules themselves see the problem a reminder is about: right now, or in the last repetition. */
+  private rulesAgree(issue: string): boolean {
+    const g = this.live.guide
+    const r = this.runner?.recent ?? null
+    if (issue === 'amplitude') return Boolean(g?.lagging) || this.live.cue === 'amplitude' || (r !== null && r.peakProgress < AT_TARGET)
+    if (issue === 'pace') return this.live.cue === 'pace' || Boolean(r?.tooFast)
+    if (issue.startsWith('comp:')) return g?.fix === issue || this.live.cue === issue || Boolean(r?.comps.some((id) => `comp:${id}` === issue))
+    return false
   }
 
   /** A recognised keyword from the experimental on-device listener. */

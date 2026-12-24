@@ -48,6 +48,15 @@ export interface RunnerOutput {
   guide: LiveGuide | null
 }
 
+/** What the rules made of the most recent repetition in this set. */
+export interface RecentRep {
+  /** How far it went, as a fraction of the target (the weaker side when both move together). */
+  peakProgress: number
+  /** Compensations graded yellow or red in it, leaving out rules that are only being observed. */
+  comps: readonly CompensationId[]
+  tooFast: boolean
+}
+
 export class ExerciseRunner {
   private readonly counter: RepCounter
   private readonly engine: FeedbackEngine
@@ -64,6 +73,7 @@ export class ExerciseRunner {
   private idleFiredAt: number | null = null
   private setStartedAt: number | null = null
   private ledAt: number | null = null
+  private last: RecentRep | null = null
   downgraded = false
 
   constructor(
@@ -113,6 +123,11 @@ export class ExerciseRunner {
     return this.sets
   }
 
+  /** The last repetition of the current set as the rules judged it, or null before the first one. */
+  get recent(): RecentRep | null {
+    return this.last
+  }
+
   /** Lets the engine keep its minimum gap across lines spoken by anyone. */
   noteSpoken(t: number): void {
     this.engine.noteSpoken(t)
@@ -133,6 +148,7 @@ export class ExerciseRunner {
     this.ledAt = null
     this.cue = null
     this.tone = 'neutral'
+    this.last = null
     this.guide.reset()
     this.engine.startSet()
   }
@@ -179,6 +195,11 @@ export class ExerciseRunner {
         personalBest: this.isPersonalBest(state.finished),
       })
       if (rep.verified) this.setCount += 1
+      this.last = {
+        peakProgress: state.finished.peakProgress,
+        comps: rep.compensations.filter((c) => !c.shadow && c.level !== 'green').map((c) => c.id),
+        tooFast: state.finished.tooFast,
+      }
       this.tone = decision.tone
       this.cue = decision.cue
       // Green shows briefly as a confirmation; a cue stays until it is fixed.

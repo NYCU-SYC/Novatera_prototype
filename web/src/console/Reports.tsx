@@ -60,7 +60,7 @@ export default function Reports() {
               d.reports.length === 0 ? (
                 <p className="text-sm text-ink-600">{status === 'draft' ? '沒有待審的報告。' : '還沒有已簽核的報告。'}</p>
               ) : (
-                <ul className="divide-y divide-ink-100 border-y border-ink-100">
+                <ul className="max-h-[calc(100dvh-15rem)] divide-y divide-ink-100 overflow-y-auto border-y border-ink-100">
                   {d.reports.map((r) => (
                     <li key={r.id}>
                       <Link to={`/console/reports/${r.id}`} aria-current={r.id === id ? 'page' : undefined} className={clsx('flex min-h-12 items-center gap-2 px-2 text-sm', r.id === id ? 'bg-leaf-50' : 'hover:bg-ink-50')}>

@@ -142,7 +142,7 @@ def check_plan(items: list[dict], max_minutes: int, auto_adjust_reps: int, clien
         if not d.get("judged", True):
             warnings.append(f"「{name}」只帶節奏與計次，系統不判斷動作品質")
         if client.affected_side in ("left", "right") and it["side"] == "both" and d.get("laterality") == "single":
-            warnings.append(f"「{name}」是單側動作，目前設定為兩側都做；個案的患側是{'左' if client.affected_side == 'left' else '右'}側")
+            warnings.append(f"「{name}」一次只量靠近鏡頭的一側。個案的患側是{'左' if client.affected_side == 'left' else '右'}側，請選擇要做哪一側")
 
     lo, hi = HARD["minutes"]
     minutes = estimate_minutes(items) if items else 0

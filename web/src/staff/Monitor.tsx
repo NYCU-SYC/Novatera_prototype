@@ -39,6 +39,11 @@ const NEXT_STEPS: Record<string, { command: Command; label: string; resolution: 
   turnChair: [{ command: 'chairTurned', label: '椅子轉好了', resolution: '擺位' }],
   standingNeedsStaff: [{ command: 'staffPresent', label: '我在旁邊了', resolution: '其他' }],
   onboardingStuck: [{ command: 'skipStep', label: '跳過這一步', resolution: '沒聽懂' }],
+  restNoResponse: [
+    { command: 'skipStep', label: '繼續訓練', resolution: '其他' },
+    { command: 'endToday', label: '今天結束', resolution: '不想做' },
+  ],
+  notFollowing: [{ command: 'endToday', label: '今天結束', resolution: '不想做' }],
 }
 
 interface Card {

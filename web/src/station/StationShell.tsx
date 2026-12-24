@@ -21,7 +21,7 @@ import { LandmarkCompare } from '@/design/LandmarkCompare'
 import { CameraPoseSource } from '@/perception/cameraSource'
 import type { PoseSource } from '@/perception/source'
 import { StationApp } from './StationApp'
-import { HandRing, Stage, Stamps } from './components/parts'
+import { HandRing, Stage } from './components/parts'
 import { Outbox } from './runtime/outbox'
 import { POSE_HZ, PoseRecorder } from './runtime/poseRecorder'
 import { StationRuntime } from './runtime/StationRuntime'
@@ -309,6 +309,8 @@ function LiveStation({ me, onReload, makeSource }: { me: StationMe; onReload: ()
     })
 
     made = rt
+    // Tests drive the replay route through this handle. It is never set on a real station.
+    if (makeSource) (window as unknown as { __nvStation?: StationRuntime }).__nvStation = rt
     const offFrame = source.onFrame((frame) => {
       if (RECORDED_STAGES.has(rt.director.view.stage)) recorder.add(frame)
     })
@@ -499,20 +501,20 @@ function AfterPage({ runtime, after, onDone, demo }: { runtime: StationRuntime; 
     <Stage view={view} onExit={(k) => runtime.press(k)} title="看看您的進步" flags={flags}>
       <div className="st-split">
         <div className="st-stack" style={{ justifyItems: 'start', textAlign: 'left' }}>
-          <p className="st-command">{after.line ?? (after.completed ? `${after.addressAs}，今天辛苦了` : `${after.addressAs}，有來做就是在保養`)}</p>
+          <p className="st-aux" style={{ fontWeight: 750 }}>{after.line ?? (after.completed ? `${after.addressAs}，今天辛苦了` : `${after.addressAs}，有來做就是在保養`)}</p>
           {after.trend === null ? (
-            <p className="st-aux st-muted">正在整理紀錄</p>
+            <p className="st-command st-muted">正在整理紀錄</p>
           ) : current && !flat ? (
             <>
-              <p className="st-aux" style={{ fontWeight: 750 }}>{current.name}</p>
+              <p className="st-aux st-muted">{current.name}</p>
               <p className="st-command">{current.sentence}</p>
             </>
           ) : current && flat ? (
             <p className="st-command">有來做，就是在保養</p>
           ) : (
-            <p className="st-command st-muted">再來幾次，就能比給您看</p>
+            <p className="st-command">再來幾次，就能比給您看</p>
           )}
-          <Stamps days={after.weekStamps} />
+          <p className="st-aux st-muted">這星期來了 {after.weekStamps.filter(Boolean).length + 1} 天</p>
         </div>
         <div className="st-center">
           {current && !flat && current.then !== undefined && current.now !== undefined ? (

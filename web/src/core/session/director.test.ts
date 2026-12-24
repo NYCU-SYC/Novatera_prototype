@@ -463,3 +463,32 @@ describe('how tired, asked one yes-or-no at a time', () => {
     expect(h.record).toMatchObject({ fatigue: 'some' })
   })
 })
+
+describe('a person who does not move after the demonstration', () => {
+  it('replays, calls staff and offers a rest, then leads the exercise; after the rest it waits for staff', async () => {
+    const h = new Harness()
+    h.start({ plan: makePlan({ items: [{ exerciseId: 'arm-abduction', reps: 2, sets: 1, side: 'both', target: {} }] }) })
+    await h.run(800)
+    await h.raiseHand()
+    await h.run(600)
+    await h.raiseHand()
+    await h.run(600)
+    await h.raiseHand()
+    await h.until((x) => x.director.view.exercise?.phase === 'try')
+    // Sitting still from here on: no attempt at all.
+    await h.until((x) => x.alerts.some((a) => a.code === 'notFollowing'), undefined, 120_000)
+    expect(h.director.view.followAlong).toBe(false)
+    await h.until((x) => x.director.view.followAlong, undefined, 120_000)
+    expect(h.alerts.map((a) => a.code)).toContain('positioning')
+    // The coach leads the set, then rests. With still no sign from the person it does not push on:
+    // it tells staff and waits for them.
+    await h.until('rest', undefined, 120_000)
+    await h.until((x) => x.alerts.some((a) => a.code === 'restNoResponse'), undefined, 300_000)
+    expect(h.stage).toBe('rest')
+    h.director.staff({ type: 'endToday' })
+    await h.until('standby', HAND_UP, 200_000)
+    expect(h.record!.exercises[0]).toMatchObject({ outcome: 'followAlong' })
+    expect(h.record!.exercises[0]!.sets.flatMap((s) => s.reps)).toHaveLength(0)
+    expect(h.record!.exercises[0]!.sets.reduce((n, s) => n + s.ledReps, 0)).toBeGreaterThan(0)
+  })
+})

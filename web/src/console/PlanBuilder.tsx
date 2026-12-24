@@ -124,6 +124,9 @@ export default function PlanBuilder() {
   const discard = useMutation({
     mutationFn: () => api.del(`/plans/${draft?.id}`),
     onSuccess: () => {
+      // Take the draft out of the cached list first, or the stale list would reopen it for a moment.
+      const gone = draft?.id
+      qc.setQueryData(['plans', id], (old: { plans: PlanDto[] } | undefined) => (old ? { plans: old.plans.filter((p) => p.id !== gone) } : old))
       setDraft(null)
       setCheck(null)
       void qc.invalidateQueries({ queryKey: ['plans', id] })
@@ -261,7 +264,7 @@ export default function PlanBuilder() {
                       <dd className="font-[650] text-ink-900">{c.standingPermit ? '已許可' : '未許可，僅坐姿'}</dd>
                     </div>
                     <div className="py-3">
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="grid gap-2">
                         <dt className="text-ink-700">系統可自行增減的次數</dt>
                         <dd><Segmented label="系統可自行增減的次數" value={String(draft.autoAdjustReps)} options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: n === 0 ? '不調整' : `±${n}` }))} onChange={(v) => change({ ...draft, autoAdjustReps: Number(v) })} /></dd>
                       </div>

@@ -277,6 +277,8 @@ export class SessionDirector {
   private live = { count: 0, goal: 0, progress: 0, tone: 'neutral' as FrameTone, cue: null as CueId | null }
   private countedAt = -Infinity
   private idleCount = 0
+  /** The exercise at which the not-following ladder last reached its alert step. */
+  private stalledAt = -1
   private painSkipped = new Set<string>()
 
   // Rest
@@ -321,6 +323,7 @@ export class SessionDirector {
     this.painSkipped.clear()
     this.endReason = 'completed'
     this.followAlong = false
+    this.stalledAt = -1
     this.voluntaryRests = 0
     this.neutral = null
     this.hand.setLevel(ctx.client.raiseLevel)
@@ -1268,9 +1271,36 @@ export class SessionDirector {
       return
     }
     if (this.idleCount === 2) {
+      // Someone who takes the rest and comes back still not moving would otherwise go round this
+      // loop for ever: the second time on the same exercise, the coach leads straight away.
+      if (this.stalledAt === this.exerciseIndex) {
+        this.leadInstead()
+        return
+      }
+      this.stalledAt = this.exerciseIndex
       this.alert('orange', 'notFollowing', '示範後一直沒有動作，請過去看一下')
       this.offerRest()
+      return
     }
+    // A replay, a call for staff and an offer to rest have not helped. The station must not sit
+    // waiting in silence: the coach leads by rhythm from here, and nothing more is recorded as verified.
+    this.leadInstead()
+  }
+
+  private leadInstead(): void {
+    const item = this.items[this.exerciseIndex]
+    const def = this.currentDef()
+    if (!this.ctx || !item || !def || this.followAlong) return
+    this.followAlong = true
+    this.events.push({ type: 'followAlong', t: this.deps.now(), scope: 'session' })
+    this.prompt = null
+    this.say('followAlong')
+    this.alert('orange', 'positioning', '示範後仍沒有偵測到動作，已改為跟做模式（紀錄標為未驗證）')
+    const done = this.runner?.record ?? []
+    this.runner = new ExerciseRunner(this.deps.params, def, { ...item, sets: Math.max(1, item.sets - done.length) }, this.ctx.client, this.neutral, undefined, true)
+    this.carriedSets = done
+    this.trial = null
+    this.enterTraining()
   }
 
   private offerRest(): void {

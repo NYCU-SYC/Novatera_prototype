@@ -86,19 +86,21 @@ export function Field({ label, hint, error, children, className }: { label: stri
   )
 }
 
-const CONTROL = 'w-full rounded-md border border-ink-200 bg-white px-3 text-base text-ink-900 placeholder:text-ink-400 hover:border-ink-400 disabled:bg-fog-100 disabled:text-fog-600'
+const CONTROL = 'rounded-md border border-ink-200 bg-white px-3 text-base text-ink-900 placeholder:text-ink-400 hover:border-ink-400 disabled:bg-fog-100 disabled:text-fog-600'
+/** Controls fill their container unless the caller gives them a width of their own. */
+const fill = (className?: string) => (/(^|\s)!?w-/.test(className ?? '') ? '' : 'w-full')
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...rest} className={clsx(CONTROL, 'min-h-11', className)} />
+  return <input {...rest} className={clsx(CONTROL, fill(className), 'min-h-11', className)} />
 }
 
 export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...rest} className={clsx(CONTROL, 'py-2.5 leading-relaxed', className)} />
+  return <textarea {...rest} className={clsx(CONTROL, fill(className), 'py-2.5 leading-relaxed', className)} />
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...rest} className={clsx(CONTROL, 'min-h-11 pr-8', className)}>
+    <select {...rest} className={clsx(CONTROL, fill(className), 'min-h-11 pr-8', className)}>
       {children}
     </select>
   )
@@ -138,7 +140,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
           disabled={disabled}
           onClick={() => onChange(o.value)}
           className={clsx(
-            'rounded-[5px] px-3.5 font-[600] transition-colors disabled:cursor-not-allowed',
+            'whitespace-nowrap rounded-[5px] px-3.5 font-[600] transition-colors disabled:cursor-not-allowed',
             size === 'lg' ? 'min-h-12 text-base' : 'min-h-10 text-sm',
             o.value === value ? 'bg-white text-ink-900 shadow-raise' : 'text-ink-600 hover:text-ink-900',
             disabled && o.value !== value && 'opacity-50',

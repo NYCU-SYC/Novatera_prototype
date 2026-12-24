@@ -72,17 +72,19 @@ def run() -> None:
                         reviewed_at=now - timedelta(days=6))
             db.add(plan)
             db.flush()
-            for week in range(5, 0, -1):
+            for week in range(5, -1, -1):
                 for day in (0, 2, 4):
-                    if rng.random() < (0.45 if idx == 3 and week == 1 else 0.12):
+                    if rng.random() < (0.45 if idx == 3 and week <= 1 else 0.12):
                         continue  # a missed day
                     when = monday - timedelta(weeks=week) + timedelta(days=day, minutes=rng.randint(0, 90) + idx * 7)
+                    if when.date() >= now.date():
+                        continue  # today and later are left empty, so sessions can be started
                     outcomes = {}
                     pain = "none"
                     if idx == 2 and week == 1 and day == 2:
                         outcomes = {items[1]["exerciseId"]: "skipped:pain"}
                     record = make_record(client_id=c.id, plan_id=plan.id, plan_version=1, items=items, started_at=when, rng=rng,
-                                         level=level + gain * (5 - week), comp_rate=max(0.04, comp - 0.04 * (5 - week)),
+                                         level=level + gain * (5 - week), comp_rate=max(0.04, comp - 0.04 * (5 - week)), unverified_rate=0.02,
                                          fatigue=rng.choice(["none", "some", "some"]), pain=pain, outcomes=outcomes,
                                          end_reason="completed")
                     session, _ = ingest(db, org_id=org.id, station_id=None, client=c, record=record)

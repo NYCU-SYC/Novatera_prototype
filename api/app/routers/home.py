@@ -325,6 +325,7 @@ def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
     if not isinstance(line, str):
         return {"text": None, "reason": "notJson", "ms": ms, "model": model}
     line = re.sub(r"\s+", "", line.strip().strip("「」\"'"))
+    line = line.replace("你", "您")
     if line and line[-1] not in "。！？":
         line += "。"
     problems = grounded(line, set(), banned=SUMMARY_BANNED, patterns=ELDER_PATTERNS, max_sentences=1, max_sentence_chars=30)

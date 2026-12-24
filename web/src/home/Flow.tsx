@@ -45,6 +45,9 @@ function useRun() {
       }
       if (source instanceof ReplayPoseSource) source.setActor(homeActor(() => rt.session.view))
       live.current = rt
+      // Development only: lets a test on a real device read the frame rate, the model's timings and the session's
+      // state without taking a screenshot of the camera picture. Not present in a production build.
+      if (import.meta.env.DEV) (window as unknown as { __nvHome?: HomeRuntime }).__nvHome = rt
       setAfter(null)
       setRuntime(rt)
       void rt.start()

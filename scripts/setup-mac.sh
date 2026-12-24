@@ -22,7 +22,7 @@ api/.venv/bin/pip install --quiet --upgrade pip
 api/.venv/bin/pip install --quiet -e "api[dev]"
 
 echo "== 姿勢模型 =="
-bash scripts/fetch-models.sh
+bash scripts/fetch-models.sh || echo "模型沒有下載成功。其餘設定會繼續；之後請再執行一次 bash scripts/fetch-models.sh。訓練站需要這個檔案才能開始待機。"
 
 echo "== 資料庫 =="
 if (cd api && .venv/bin/python -c "from app.db import engine; engine().connect().close()") 2>/dev/null; then

@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import jwt
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.config import get_settings
@@ -29,6 +30,9 @@ CALLERS = ("nobody", "staff", "therapist", "admin", "station", "family")
 # The only doors that open without a credential: signing in, pairing a station with a one-time code,
 # opening a family link with a one-time code, and the liveness check.
 OPEN = {"POST /auth/login", "POST /station/pair", "POST /family/activate", "GET /health"}
+# The home version has no accounts and stores nothing on the server. Its AI coach takes no credential, but
+# answers only to this machine and the private network, and only ever talks to a model on the same.
+HOME_LOCAL = {"GET /home/coach", "POST /home/coach/warmup", "POST /home/coach/look", "POST /home/summary"}
 
 
 def every_route() -> list[tuple[str, str]]:
@@ -73,10 +77,15 @@ def test_who_may_call_what_matches_the_reviewed_table(api, world, db):
     assert not broke, f"empty or unknown input must never be a server error: {broke}"
 
     # Three things that hold whatever the table says.
-    assert {k for k, v in found.items() if "nobody" in v.split()} == OPEN
+    assert {k for k, v in found.items() if "nobody" in v.split()} == OPEN | HOME_LOCAL
+    # ... and those four turn away anything that arrives from outside the private network.
+    with TestClient(app, client=("8.8.8.8", 40000)) as outside:
+        for key in sorted(HOME_LOCAL):
+            method, path = key.split(" ")
+            assert outside.request(method, V + path, json={} if method == "POST" else None).status_code == 403, key
     for key, who in found.items():
         people = set(who.split()) - {"nobody"}
-        if key in OPEN:
+        if key in OPEN | HOME_LOCAL:
             continue
         assert not ({"station", "family"} & people and {"staff", "therapist", "admin"} & people), f"{key}: a device credential and a staff sign-in open the same door"
         assert not {"station", "family"} <= people, f"{key}: stations and family devices share nothing"

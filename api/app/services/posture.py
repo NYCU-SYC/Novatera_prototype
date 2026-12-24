@@ -72,7 +72,8 @@ SIMPLIFIED_ONLY = set(
 _JSON = re.compile(r"\{.*\}", re.S)
 _DIGITS = re.compile(r"[0-9０-９]")
 # A spelled-out count or measure. "一下" alone is "for a moment" (停一下), not a count, and is left alone.
-_COUNTED = re.compile(r"[二兩三四五六七八九十百][一二兩三四五六七八九十百]*\s*下|[一二兩三四五六七八九十百]+\s*(?:次|秒|度|分|公分|遍|回|組)")
+# "下一組" and "下一次" (the next set, next time) are not counts.
+_COUNTED = re.compile(r"[二兩三四五六七八九十百][一二兩三四五六七八九十百]*\s*下|(?<!下)[一二兩三四五六七八九十百]+\s*(?:次|秒|度|分|公分|遍|回|組)|下[二兩三四五六七八九十百]+\s*(?:次|組)")
 _LATIN = re.compile(r"[A-Za-z]")
 
 

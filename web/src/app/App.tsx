@@ -9,6 +9,7 @@ import { Spinner, StatePanel } from '@/design/kit'
 const Landing = lazy(() => import('./Landing'))
 const Login = lazy(() => import('./Login'))
 const Password = lazy(() => import('./Password'))
+const HomeApp = lazy(() => import('@/home/HomeApp'))
 const StaffApp = lazy(() => import('@/staff/StaffApp'))
 const ConsoleApp = lazy(() => import('@/console/ConsoleApp'))
 const FamilyApp = lazy(() => import('@/family/FamilyApp'))
@@ -42,6 +43,7 @@ function Root() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/account/password" element={<Password />} />
+        <Route path="/home/*" element={<HomeApp />} />
         <Route path="/staff/*" element={<StaffApp />} />
         <Route path="/console/*" element={<ConsoleApp />} />
         <Route path="/family/*" element={<FamilyApp />} />

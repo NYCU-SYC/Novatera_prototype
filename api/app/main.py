@@ -20,7 +20,7 @@ from .db import migrate_to_head, session_factory
 from .deps import token_still_good
 from .hub import hub
 from .models import Client, Org, Station, User
-from .routers import ai, auth, clients, console, family, staff, station
+from .routers import ai, auth, clients, console, family, home, staff, station
 from .routers.staff import escalate_unanswered
 from .routers.station import alert_out
 from .security import read_access_token, token_hash
@@ -136,7 +136,7 @@ def create_app() -> FastAPI:
         return response
 
     api = APIRouter(prefix="/api/v1")
-    for r in (auth.router, station.router, staff.router, clients.router, console.router, family.router, ai.router):
+    for r in (auth.router, station.router, staff.router, clients.router, console.router, family.router, ai.router, home.router):
         api.include_router(r)
 
     @api.get("/health")

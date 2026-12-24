@@ -1,0 +1,1089 @@
+/*
+ * The home version's own look.
+ *
+ * The idea it is built on: the paper tear-off calendar that hangs in most
+ * Taiwanese homes. One page per day, a very large date, a line saying what
+ * the day is good for, and a red seal when the day's exercise is done.
+ * Everything else stays quiet so that the page, the camera picture and the
+ * one instruction of the moment are the only things asking for attention.
+ *
+ * Sizes are in em off one fluid base, so the whole surface scales together:
+ * with the width of the screen, and with the person's own "larger text"
+ * setting. Nothing a person reads is under 18 px, and nothing they press is
+ * under 56 px high. Those two floors are this product's, not a standard's.
+ */
+.hm {
+  --hm-scale: 1;
+  --paper: #f6f7f3;
+  --card: #ffffff;
+  --ink: #0b1f2a;
+  --ink-2: #355c66;
+  --line: #cfdadd;
+  --green: #17643e;
+  --green-2: #1e7f4f;
+  --green-soft: #dcf2e3;
+  --seal: #c8321f;
+  --seal-soft: #fdefed;
+  --amber: #8f4406;
+  --amber-soft: #fbe6cc;
+  --shade: #0b1f2a;
+  --press: 3.6em;
+
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: calc(clamp(18px, 15px + 0.5vw, 22px) * var(--hm-scale));
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+.hm[data-text='large'] {
+  --hm-scale: 1.18;
+}
+.hm[data-contrast='high'] {
+  --paper: #ffffff;
+  --ink-2: #0f2e36;
+  --line: #51737c;
+  --green: #0f4a2d;
+  --green-2: #17643e;
+  --green-soft: #ffffff;
+  --amber-soft: #ffffff;
+  --seal-soft: #ffffff;
+}
+.hm * {
+  box-sizing: border-box;
+}
+.hm h1,
+.hm h2,
+.hm h3,
+.hm p {
+  margin: 0;
+}
+.hm :focus-visible {
+  outline: 4px solid var(--green-2);
+  outline-offset: 3px;
+  border-radius: 0.5em;
+}
+
+/* ------------------------------------------------------------ page frame */
+.hm-page {
+  margin: 0 auto;
+  width: min(100%, 42em);
+  padding: 1.1em max(1.1em, env(safe-area-inset-left)) calc(2em + env(safe-area-inset-bottom)) max(1.1em, env(safe-area-inset-right));
+}
+.hm-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: var(--press);
+}
+.hm-top h1 {
+  font-size: 1.35em;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.hm-back {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--press);
+  min-height: var(--press);
+  margin-left: -0.7em;
+  border: 0;
+  border-radius: 0.8em;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.hm-back:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.hm-lead {
+  font-size: 1.05em;
+  color: var(--ink-2);
+}
+.hm-h {
+  margin-top: 1.6em;
+  font-size: 1.2em;
+  font-weight: 750;
+}
+.hm-note {
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------ buttons */
+.hm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: var(--press);
+  padding: 0.5em 1.4em;
+  border: 2px solid var(--green);
+  border-radius: 0.9em;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 1.2em;
+  font-weight: 750;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.08s;
+}
+.hm-btn:hover {
+  background: var(--green-2);
+}
+.hm-btn:active {
+  transform: translateY(1px);
+}
+.hm-btn[disabled] {
+  border-color: var(--line);
+  background: var(--line);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+.hm-btn--quiet {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.hm-btn--quiet:hover {
+  background: color-mix(in srgb, var(--ink) 6%, var(--card));
+}
+.hm-btn--stop {
+  background: var(--card);
+  color: var(--seal);
+  border-color: var(--seal);
+}
+.hm-btn--stop:hover {
+  background: var(--seal-soft);
+}
+.hm-btn--wide {
+  display: flex;
+  width: 100%;
+}
+.hm-btn--big {
+  min-height: 4.2em;
+  font-size: 1.45em;
+}
+.hm-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+.hm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em;
+}
+.hm-row > * {
+  flex: 1 1 11em;
+}
+.hm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: var(--press);
+  padding: 0 0.3em;
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------ the calendar page */
+.hm-cal {
+  position: relative;
+  margin-top: 0.6em;
+  border: 2px solid var(--ink);
+  border-radius: 0.5em 0.5em 1.1em 1.1em;
+  background: var(--card);
+  box-shadow: 0 0.35em 0 -0.12em var(--card), 0 0.35em 0 0 var(--ink), 0 0.7em 0 -0.12em var(--card), 0 0.7em 0 0.02em var(--line);
+  overflow: hidden;
+}
+.hm-cal-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.45em 1em;
+  background: var(--green);
+  color: #fff;
+  font-weight: 700;
+}
+.hm-cal[data-rest='true'] .hm-cal-head {
+  background: var(--seal);
+}
+.hm-cal-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 1em;
+  padding: 0.6em 1em 1em;
+}
+.hm-cal-day {
+  font-size: clamp(5.2em, 26vw, 8.5em);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.hm-cal[data-rest='true'] .hm-cal-day {
+  color: var(--seal);
+}
+.hm-cal-side {
+  min-width: 0;
+}
+.hm-cal[data-sealed='true'] .hm-cal-side {
+  padding-right: 5.4em;
+}
+.hm-cal-week {
+  font-size: 1.5em;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.hm-cal-good {
+  margin-top: 0.3em;
+  font-size: 1.05em;
+  color: var(--ink-2);
+}
+.hm-cal-good b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.hm-seal {
+  position: absolute;
+  right: 0.8em;
+  bottom: 0.7em;
+  display: grid;
+  place-items: center;
+  width: 5.2em;
+  height: 5.2em;
+  border: 0.22em solid var(--seal);
+  border-radius: 50%;
+  color: var(--seal);
+  font-weight: 800;
+  font-size: 0.95em;
+  line-height: 1.15;
+  text-align: center;
+  transform: rotate(-11deg);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+}
+.hm-seal::after {
+  content: '';
+  position: absolute;
+  inset: 0.28em;
+  border: 1px solid var(--seal);
+  border-radius: 50%;
+}
+@keyframes hm-stamp {
+  0% {
+    transform: rotate(-11deg) scale(2.3);
+    opacity: 0;
+  }
+  55% {
+    transform: rotate(-11deg) scale(0.94);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-11deg) scale(1);
+  }
+}
+.hm-seal[data-fresh='true'] {
+  animation: hm-stamp 0.5s cubic-bezier(0.3, 0.8, 0.3, 1) both;
+}
+
+/* this week's seven days */
+.hm-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35em;
+  margin-top: 1.5em;
+  padding: 0;
+  list-style: none;
+}
+.hm-week li {
+  display: grid;
+  justify-items: center;
+  gap: 0.2em;
+  font-size: 0.9em;
+  color: var(--ink-2);
+}
+.hm-week i {
+  display: grid;
+  place-items: center;
+  width: min(2.5em, 100%);
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-style: normal;
+  color: transparent;
+}
+.hm-week li[data-stamped='true'] i {
+  border-color: var(--seal);
+  color: var(--seal);
+  font-weight: 800;
+}
+.hm-week li[data-today='true'] {
+  color: var(--ink);
+  font-weight: 750;
+}
+.hm-week li[data-today='true'] i {
+  border-color: var(--ink);
+}
+.hm-week li[data-today='true'][data-stamped='true'] i {
+  border-color: var(--seal);
+}
+
+/* ------------------------------------------------------------ choosing a routine */
+.hm-plans {
+  display: grid;
+  gap: 0.6em;
+  margin-top: 0.7em;
+  padding: 0;
+  list-style: none;
+}
+.hm-plan {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.9em;
+  width: 100%;
+  min-height: 4.6em;
+  padding: 0.7em 1em;
+  border: 2px solid var(--line);
+  border-radius: 1em;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hm-plan:hover {
+  border-color: var(--ink-2);
+}
+.hm-plan[aria-checked='true'],
+.hm-plan[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.hm-plan-pic {
+  display: grid;
+  place-items: center;
+  width: 3em;
+  height: 3em;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.hm-plan[aria-checked='true'] .hm-plan-pic,
+.hm-plan[aria-pressed='true'] .hm-plan-pic {
+  background: var(--green);
+  color: #fff;
+}
+.hm-plan-pic svg {
+  width: 1.7em;
+  height: 1.7em;
+}
+.hm-plan-name {
+  display: block;
+  font-size: 1.2em;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.hm-plan-what {
+  display: block;
+  color: var(--ink-2);
+}
+.hm-plan-min {
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ the session screen */
+.hm-session {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  padding: 0.5em max(0.7em, env(safe-area-inset-left)) calc(0.6em + env(safe-area-inset-bottom)) max(0.7em, env(safe-area-inset-right));
+  gap: 0.5em;
+}
+.hm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em 0.7em;
+  min-height: 3em;
+}
+.hm-bar-what {
+  min-width: 0;
+  flex: 1 1 11em;
+}
+.hm-bar-name {
+  font-size: 1.15em;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.hm-bar-where {
+  font-size: 0.9em;
+  color: var(--ink-2);
+}
+.hm-track {
+  height: 0.5em;
+  margin-top: 0.25em;
+  border-radius: 1em;
+  background: var(--line);
+  overflow: hidden;
+}
+.hm-track b {
+  display: block;
+  height: 100%;
+  border-radius: 1em;
+  background: var(--green);
+  transform-origin: left;
+}
+.hm-flag {
+  flex: none;
+  padding: 0.25em 0.7em;
+  border: 2px solid var(--amber);
+  border-radius: 2em;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 0.9em;
+  font-weight: 750;
+}
+.hm-body {
+  display: grid;
+  gap: 0.6em;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.55fr) minmax(15em, 1fr);
+}
+@media (max-aspect-ratio: 1/1) {
+  .hm-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  /* While the demonstration is playing it matters more than the person's own picture. */
+  .hm-body[data-stage='intro'] {
+    grid-template-rows: minmax(0, 0.6fr) minmax(0, 1.4fr);
+  }
+  .hm-figure svg {
+    max-height: 17dvh;
+  }
+  .hm-foot .hm-btn {
+    font-size: 1.05em;
+  }
+}
+
+/* the picture */
+.hm-stage {
+  position: relative;
+  min-height: 0;
+  border-radius: 1.1em;
+  background: #10262d;
+  overflow: hidden;
+  isolation: isolate;
+}
+.hm-stage[data-tone='good'] {
+  box-shadow: inset 0 0 0 0.35em #3fca7f;
+}
+.hm-stage[data-tone='adjust'] {
+  box-shadow: inset 0 0 0 0.35em #f39a3c;
+}
+.hm-video,
+.hm-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hm-stage canvas {
+  z-index: 1;
+}
+.hm-stage-tag {
+  position: absolute;
+  z-index: 3;
+  left: 0.6em;
+  top: 0.6em;
+  padding: 0.2em 0.7em;
+  border-radius: 2em;
+  background: rgb(11 31 42 / 0.82);
+  color: #fff;
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.hm-stage-msg {
+  position: absolute;
+  z-index: 3;
+  left: 0.7em;
+  right: 0.7em;
+  bottom: 0.7em;
+  padding: 0.55em 0.9em;
+  border-radius: 0.9em;
+  background: rgb(11 31 42 / 0.88);
+  color: #fff;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+.hm-stage-msg[data-tone='adjust'] {
+  background: #f39a3c;
+  color: #1c1004;
+}
+/* how far each arm (or side) is toward the target */
+.hm-gauge {
+  position: absolute;
+  z-index: 2;
+  top: 12%;
+  bottom: 20%;
+  width: 1.15em;
+  border-radius: 1em;
+  background: rgb(255 255 255 / 0.28);
+  overflow: hidden;
+}
+.hm-gauge[data-at='left'] {
+  left: 0.7em;
+}
+.hm-gauge[data-at='right'] {
+  right: 0.7em;
+}
+.hm-gauge b {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  transform-origin: bottom;
+}
+.hm-gauge[data-reached='true'] b {
+  background: #3fca7f;
+}
+.hm-gauge i {
+  position: absolute;
+  left: -0.25em;
+  right: -0.25em;
+  bottom: 80%;
+  height: 0.2em;
+  background: #f4c542;
+}
+/* the stand-in figure's background, when there is no camera picture */
+.hm-stage[data-sim='true'] {
+  background: repeating-linear-gradient(135deg, #17333b 0 1.2em, #1b3a43 1.2em 2.4em);
+}
+
+/* beside (or under) the picture */
+.hm-side {
+  display: grid;
+  align-content: start;
+  gap: 0.6em;
+  min-height: 0;
+  overflow: auto;
+}
+.hm-panel {
+  padding: 0.8em 1em;
+  border: 2px solid var(--line);
+  border-radius: 1.1em;
+  background: var(--card);
+}
+.hm-count {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.9em;
+}
+.hm-ring {
+  position: relative;
+  width: clamp(5.6em, 16vmin, 8.5em);
+  aspect-ratio: 1;
+}
+.hm-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.hm-ring circle {
+  fill: none;
+  stroke-width: 9;
+}
+.hm-ring .hm-ring-bg {
+  stroke: var(--line);
+}
+.hm-ring .hm-ring-fg {
+  stroke: var(--green);
+  stroke-linecap: round;
+}
+.hm-ring[data-tone='adjust'] .hm-ring-fg {
+  stroke: #d9730d;
+}
+.hm-ring strong {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: clamp(2.5em, 8vmin, 4em);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.hm-count-of {
+  font-size: 1.25em;
+  color: var(--ink-2);
+}
+.hm-count-of b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.hm-live {
+  font-size: 1.5em;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.hm-live[data-tone='adjust'] {
+  color: var(--amber);
+}
+.hm-live[data-tone='good'] {
+  color: var(--green);
+}
+.hm-steps {
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.hm-steps li {
+  display: grid;
+  grid-template-columns: 1.7em 1fr;
+  gap: 0.5em;
+  align-items: start;
+  font-size: 1.1em;
+  font-weight: 650;
+  counter-increment: step;
+}
+.hm-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  font-size: 0.9em;
+  font-weight: 800;
+}
+.hm-figure {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.hm-figure svg {
+  width: min(100%, 15em);
+  height: auto;
+  max-height: 34dvh;
+  color: var(--ink);
+}
+
+/* the AI coach */
+.hm-coach {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.7em;
+  align-items: start;
+  padding: 0.7em 0.9em;
+  border: 2px solid var(--green);
+  border-radius: 1.1em 1.1em 1.1em 0.3em;
+  background: var(--green-soft);
+}
+.hm-coach-face {
+  display: grid;
+  place-items: center;
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+}
+.hm-coach-face svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+.hm-coach-who {
+  font-size: 0.9em;
+  font-weight: 750;
+  color: var(--green);
+}
+.hm-coach-says {
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.hm-coach[data-quiet='true'] {
+  border-color: var(--line);
+  background: var(--card);
+}
+.hm-coach[data-quiet='true'] .hm-coach-says {
+  font-size: 1em;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+@keyframes hm-look {
+  50% {
+    opacity: 0.35;
+  }
+}
+.hm-coach[data-thinking='true'] .hm-coach-face {
+  animation: hm-look 1.2s ease-in-out infinite;
+}
+
+/* checks before the first movement */
+.hm-checks {
+  display: grid;
+  gap: 0.4em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hm-checks li {
+  display: grid;
+  grid-template-columns: 1.6em 1fr;
+  gap: 0.5em;
+  align-items: center;
+  font-size: 1.1em;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.hm-checks li[data-state='ok'] {
+  color: var(--ink);
+}
+.hm-checks li[data-state='fail'] {
+  color: var(--amber);
+}
+.hm-checks svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+.hm-lights {
+  display: flex;
+  justify-content: center;
+  gap: 0.7em;
+}
+.hm-lights i {
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+  border: 3px solid var(--line);
+}
+.hm-lights i[data-on='true'] {
+  border-color: var(--green);
+  background: var(--green);
+}
+.hm-big {
+  font-size: 2.4em;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+}
+.hm-timer {
+  font-size: 3.4em;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the foot of the session: what is being said, and the two ways out */
+.hm-foot {
+  display: grid;
+  gap: 0.5em;
+}
+.hm-caption {
+  min-height: 2.2em;
+  padding: 0.3em 0.9em;
+  border-radius: 0.9em;
+  background: var(--shade);
+  color: #fff;
+  font-size: 1.2em;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+}
+.hm-caption:empty {
+  visibility: hidden;
+}
+.hm-foot .hm-row {
+  flex-wrap: nowrap;
+}
+.hm-foot .hm-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.5em;
+}
+
+/* a pause, a problem, a goodbye: one thing in the middle of the screen */
+.hm-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1em;
+  background: rgb(11 31 42 / 0.72);
+}
+.hm-card {
+  width: min(100%, 30em);
+  max-height: calc(100dvh - 2em);
+  overflow: auto;
+  padding: 1.3em 1.3em 1.4em;
+  border-radius: 1.3em;
+  background: var(--card);
+  display: grid;
+  gap: 0.9em;
+}
+.hm-card h2 {
+  font-size: 1.6em;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.hm-center {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.2em;
+}
+
+/* ------------------------------------------------------------ the result */
+.hm-headline {
+  margin-top: 0.4em;
+  font-size: 1.9em;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.hm-result {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 0.9em;
+  margin-top: 0.6em;
+  padding: 0.9em 1.1em;
+  border: 2px solid var(--ink);
+  border-radius: 0.5em 0.5em 1.1em 1.1em;
+  background: var(--card);
+}
+.hm-result-n {
+  font-size: clamp(4em, 18vw, 6em);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.hm-result-n small {
+  font-size: 0.3em;
+  font-weight: 750;
+  color: var(--ink);
+}
+.hm-result-what {
+  min-width: 0;
+  padding-right: 5.6em;
+}
+.hm-result[data-sealed='false'] .hm-result-what {
+  padding-right: 0;
+}
+.hm-result-what .hm-headline {
+  margin-top: 0;
+  font-size: 1.45em;
+}
+.hm-measures {
+  display: grid;
+  gap: 0.9em;
+  margin: 1em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hm-measure {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25em 1em;
+  align-items: baseline;
+}
+.hm-measure-name {
+  font-size: 1.15em;
+  font-weight: 750;
+}
+.hm-measure-n {
+  font-size: 1.15em;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.hm-measure-n small {
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.hm-measure .hm-track {
+  grid-column: 1 / -1;
+  height: 0.8em;
+  margin: 0;
+}
+.hm-measure-what {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+}
+.hm-quote {
+  margin-top: 1.1em;
+  padding: 0.9em 1.1em;
+  border-left: 0.4em solid var(--green);
+  border-radius: 0.3em 1em 1em 0.3em;
+  background: var(--green-soft);
+}
+.hm-quote p {
+  font-size: 1.2em;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.hm-quote small {
+  display: block;
+  margin-top: 0.4em;
+  font-size: 0.9em;
+  color: var(--ink-2);
+}
+.hm-list {
+  display: grid;
+  gap: 0;
+  margin: 0.5em 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--line);
+}
+.hm-list > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2em 1em;
+  padding: 0.7em 0;
+  border-bottom: 2px solid var(--line);
+}
+.hm-list b {
+  font-weight: 750;
+}
+.hm-list small {
+  grid-column: 1 / -1;
+  font-size: 0.95em;
+  color: var(--ink-2);
+}
+.hm-sim {
+  margin-top: 0.8em;
+  padding: 0.7em 1em;
+  border: 2px solid var(--amber);
+  border-radius: 0.9em;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-weight: 700;
+}
+.hm-fine {
+  margin-top: 1.4em;
+  font-size: 0.95em;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------ settings */
+.hm-set {
+  display: grid;
+  gap: 0;
+  margin: 0.6em 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--line);
+}
+.hm-set > li {
+  display: grid;
+  gap: 0.5em;
+  padding: 0.9em 0;
+  border-bottom: 2px solid var(--line);
+}
+.hm-set-name {
+  font-size: 1.1em;
+  font-weight: 750;
+}
+.hm-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+.hm-choice button {
+  flex: 1 1 6em;
+  min-height: 3.2em;
+  padding: 0.3em 0.8em;
+  border: 2px solid var(--line);
+  border-radius: 0.8em;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hm-choice button[aria-checked='true'] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+}
+.hm-input {
+  width: 100%;
+  min-height: var(--press);
+  padding: 0.4em 0.9em;
+  border: 2px solid var(--ink-2);
+  border-radius: 0.8em;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.2em;
+}
+.hm-label {
+  display: block;
+  margin-bottom: 0.4em;
+  font-size: 1.1em;
+  font-weight: 750;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm *,
+  .hm *::before,
+  .hm *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* On a narrow screen the seal sits beside the number, and the words get the full width underneath. */
+@media (max-width: 34em) {
+  .hm-cal[data-sealed='true'] .hm-cal-body,
+  .hm-result[data-sealed='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .hm-cal[data-sealed='true'] .hm-cal-side,
+  .hm-result[data-sealed='true'] .hm-result-what {
+    padding-right: 0;
+  }
+  .hm-cal[data-sealed='true'] .hm-seal {
+    top: 3.4em;
+    bottom: auto;
+  }
+  .hm-result[data-sealed='true'] .hm-seal {
+    top: 0.7em;
+    bottom: auto;
+  }
+}
+

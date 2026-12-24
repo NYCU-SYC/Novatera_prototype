@@ -1,4 +1,4 @@
-import { ArrowRight, HeartHandshake, MonitorPlay, Stethoscope, Tablet } from 'lucide-react'
+import { ArrowRight, HeartHandshake, House, MonitorPlay, Stethoscope, Tablet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Wordmark } from './Wordmark'
 
@@ -16,7 +16,16 @@ export default function Landing() {
         <Wordmark className="text-ink-800" />
         <h1 className="mt-10 text-3xl text-ink-900 sm:text-4xl">AI 智慧復健系統</h1>
         <p className="mt-3 max-w-xl text-base text-ink-600">請選擇這台裝置要用來做什麼。</p>
-        <ul className="mt-10 divide-y divide-ink-100 border-y border-ink-100">
+        <Link to="/home" className="group mt-8 flex items-center gap-5 rounded-lg border-2 border-leaf-700 bg-leaf-50 px-5 py-5 hover:bg-leaf-100">
+          <House className="size-8 shrink-0 text-leaf-700" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-2xl font-[700] text-ink-900">在家運動</span>
+            <span className="mt-0.5 block text-base text-ink-700">自己在家坐著做，鏡頭幫您數次數、提醒姿勢。不用帳號。</span>
+          </span>
+          <ArrowRight className="size-6 shrink-0 text-leaf-700 transition-transform group-hover:translate-x-1" aria-hidden />
+        </Link>
+        <h2 className="mt-10 text-base font-[650] text-ink-600">機構使用</h2>
+        <ul className="mt-2 divide-y divide-ink-100 border-y border-ink-100">
           {DOORS.map((d) => (
             <li key={d.to}>
               <Link to={d.to} className="group flex items-center gap-5 py-5 pr-2 hover:bg-mist sm:px-3">

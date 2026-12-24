@@ -6,8 +6,11 @@
  * camera or the pose model. It proves the flow and the rules; it proves
  * nothing about recognition of real people.
  *
- * It can only be reached from the /dev routes, which are left out of
- * production builds, and the station shows a banner the whole time it is on.
+ * It is reached from two places only: the /dev routes, which are left out of
+ * production builds, and the home version's demonstration when the presenter
+ * chooses "stand-in figure" because no camera can be used. Both show a banner
+ * the whole time it is on, and nothing done by the figure is ever kept as a
+ * person's record.
  */
 import type { PoseFrame } from '@/core/pose/types'
 import type { StationView } from '@/core/session/director'
@@ -135,3 +138,83 @@ export function autoActor(getView: () => StationView, opts: ActorOptions = { ans
     }
   }
 }
+
+export interface HomeActorOptions {
+  /** How far the movement goes, as a fraction of a full, on-target one. */
+  effort?: number
+  /** Hike the shoulders while the arms are up, to draw a correction. */
+  shrug?: number
+  /** Leave the picture this long after the first movement starts, for `awayMs`. */
+  leaveAfterMs?: number
+  awayMs?: number
+}
+
+/** What the home stand-in needs to know of the session: the same things a person sees on the screen. */
+export interface HomeActorView {
+  stage: string
+  paused: unknown
+  exercise: { id: string; set: number } | null
+}
+
+/**
+ * The home version's stand-in: sits still until the session says "go", then
+ * performs the current exercise at an unhurried pace, and sits still again
+ * whenever the session is resting or paused.
+ */
+export function homeActor(getView: () => HomeActorView, opts: HomeActorOptions = {}): Actor {
+  const effort = opts.effort ?? 1
+  const shrug = opts.shrug ?? 0
+  let key = ''
+  let since = 0
+  let firstMove: number | null = null
+  return (t) => {
+    const v = getView()
+    const k = `${v.stage}:${v.exercise?.id ?? ''}:${v.exercise?.set ?? ''}:${v.paused ? 'p' : ''}`
+    if (k !== key) {
+      key = k
+      since = t
+    }
+    if (v.stage === 'training' && firstMove === null) firstMove = t
+    if (opts.leaveAfterMs !== undefined && firstMove !== null) {
+      const gone = t - firstMove - opts.leaveAfterMs
+      if (gone > 0 && gone < (opts.awayMs ?? 8000)) return null
+    }
+    if (v.stage !== 'training' || v.paused || !v.exercise) return {}
+    const moving = t - since - 500
+    if (moving < 0) return {}
+    const amp = (rest: number, peak: number, cycle: number, up: number, hold: number, down: number) => cycleValue(moving % cycle, rest, rest + (peak - rest) * effort, up, hold, down)
+    const turn = (cycle: number) => Math.floor(moving / cycle) % 2 === 0
+    switch (v.exercise.id) {
+      case 'arm-abduction': {
+        const a = amp(12, 86, 5400, 2100, 800, 2100)
+        const up = a > 45
+        return { leftArm: a, rightArm: a, leftShrug: up ? shrug : 0, rightShrug: up ? shrug : 0 }
+      }
+      case 'hand-to-head': {
+        const a = amp(12, 174, 5400, 2100, 800, 2100)
+        return turn(5400) ? { leftArm: a } : { rightArm: a }
+      }
+      case 'hand-to-opposite-shoulder': {
+        // The upper arm comes in across the chest (a negative elevation in this flat figure) as the elbow bends.
+        const a = amp(12, -30, 5200, 2000, 800, 2000)
+        const bend = amp(0, 120, 5200, 2000, 800, 2000)
+        return turn(5200) ? { leftArm: a, leftElbow: bend } : { rightArm: a, rightElbow: bend }
+      }
+      case 'trunk-side-bend': {
+        const l = amp(0, 17, 5400, 2100, 800, 2100)
+        return { lean: turn(5400) ? l : -l }
+      }
+      case 'trunk-rotation': {
+        const s = amp(1, 0.72, 5400, 2100, 800, 2100)
+        return { shoulderScale: s }
+      }
+      case 'seated-marching': {
+        const k2 = amp(0, 0.12, 3600, 1400, 400, 1400)
+        return turn(3600) ? { leftKnee: k2 } : { rightKnee: k2 }
+      }
+      default:
+        return {}
+    }
+  }
+}
+

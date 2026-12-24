@@ -12,6 +12,8 @@ export const LINES = {
   setupUpper: '這個距離可以，我看您的上半身。',
   setupDark: '這裡有點暗，開個燈會看得更清楚。',
   followAlong: '看不清楚沒關係，我帶著您一起做。',
+  /** A session started without a camera at all. */
+  noPicture: '這一次不用鏡頭。請看著畫面上的示範，跟著慢慢做。',
   introNext: (name: string) => `接下來是${name}。`,
   introDemo: (name: string) => `我們做${name}。`,
   lastOne: '最後一下。',

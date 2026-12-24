@@ -5,7 +5,7 @@ import { cuePhrase, type FrameTone } from '@/core/feedback'
 import { LM, type PoseFrame } from '@/core/pose/types'
 import { renderPhrase } from '@/core/speech/phrases'
 import { DemoFigure } from '@/station/components/DemoFigure'
-import type { CheckState, HomeExerciseView, HomeView } from './engine/types'
+import type { CheckState, HomeExerciseView, HomeView, RepMark } from './engine/types'
 import type { HomeRuntime, HomeSnapshot } from './runtime'
 
 const FIGURE_PERIOD_MS = 6500
@@ -18,7 +18,7 @@ const FIGURE_PERIOD_MS = 6500
  * count, the coach's remark and the two ways out sit beside or under it.
  * Colour is never the only signal: every state is also said in words.
  */
-export function SessionScreen({ runtime, onLeave }: { runtime: HomeRuntime; onLeave: () => void }) {
+export function SessionScreen({ runtime, onLeave, onWithoutCamera }: { runtime: HomeRuntime; onLeave: () => void; onWithoutCamera?: () => void }) {
   const snap = useSyncExternalStore(runtime.subscribe, () => runtime.snapshot)
   const { view } = snap
   const ex = view.exercise
@@ -58,10 +58,11 @@ export function SessionScreen({ runtime, onLeave }: { runtime: HomeRuntime; onLe
       </header>
 
       <div className="hm-body" data-stage={view.stage}>
-        <Stage runtime={runtime} view={view} mirror={mirror} tone={tone} message={stageMsg} />
-        <div className="hm-side">
+        {view.noPicture ? <FigureStage view={view} message={stageMsg} /> : <Stage runtime={runtime} view={view} mirror={mirror} tone={tone} message={stageMsg} />}
+        <div className="hm-side" tabIndex={0} role="region" aria-label="這個動作與教練的提醒">
           <StagePanel view={view} runtime={runtime} />
           <CoachPanel snap={snap} />
+          <KeyPoints view={view} />
         </div>
       </div>
 
@@ -83,8 +84,16 @@ export function SessionScreen({ runtime, onLeave }: { runtime: HomeRuntime; onLe
             <h2 id="hm-problem">{problem.title}</h2>
             <p>{problem.detail}</p>
             {problem.steps ? <ol className="hm-steps">{problem.steps.map((s) => <li key={s}>{s}</li>)}</ol> : null}
+            {problem.withoutCamera && onWithoutCamera ? (
+              <>
+                <p className="hm-note">沒有鏡頭也可以做：畫面會示範動作、幫您數拍子，但看不到您，所以不會判斷動作做得怎麼樣。</p>
+                <button type="button" className="hm-btn hm-btn--big hm-btn--wide" onClick={onWithoutCamera}>
+                  <Play aria-hidden />不用鏡頭，跟著做
+                </button>
+              </>
+            ) : null}
             <div className="hm-row">
-              {problem.retry ? <button type="button" className="hm-btn" onClick={() => void runtime.opts.source.start()}>再試一次</button> : null}
+              {problem.retry ? <button type="button" className="hm-btn hm-btn--quiet" onClick={() => void runtime.opts.source.start()}>再試一次</button> : null}
               <button type="button" className="hm-btn hm-btn--quiet" onClick={onLeave}>回上一頁</button>
             </div>
           </div>
@@ -176,6 +185,30 @@ function Stage({ runtime, view, mirror, tone, message }: { runtime: HomeRuntime;
             ),
           )
         : null}
+      {message ? (
+        <p className="hm-stage-msg" data-tone={message.tone} aria-live="polite">
+          {message.text}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The stage when there is no camera: the demonstration figure, moving in time with the count that is being led.
+ * It says plainly that nobody is being watched, so nothing here can be taken for recognition.
+ */
+function FigureStage({ view, message }: { view: HomeView; message: { text: string; tone: 'plain' | 'good' | 'adjust' } | null }) {
+  const ex = view.exercise
+  const moving = view.stage === 'training' && !view.paused
+  return (
+    <div className="hm-stage hm-stage--figure">
+      <span className="hm-stage-tag">示範動畫｜沒有用鏡頭，不判斷動作</span>
+      {ex ? (
+        <div className="hm-stage-figure">
+          <DemoFigure motion={ex.id} periodMs={view.stage === 'training' && ex.ledPeriodMs ? ex.ledPeriodMs : FIGURE_PERIOD_MS} restartKey={`${ex.id}-${view.stage === 'training' ? view.starts : 'show'}`} paused={view.stage === 'training' ? !moving : Boolean(view.paused)} />
+        </div>
+      ) : null}
       {message ? (
         <p className="hm-stage-msg" data-tone={message.tone} aria-live="polite">
           {message.text}
@@ -283,9 +316,12 @@ function StagePanel({ view, runtime }: { view: HomeView; runtime: HomeRuntime })
     return (
       <section className="hm-panel" aria-labelledby="hm-intro">
         <h2 id="hm-intro" className="hm-live">先看示範</h2>
-        <div className="hm-figure" style={{ margin: '0.3em 0' }}>
-          <DemoFigure motion={ex.id} periodMs={FIGURE_PERIOD_MS} restartKey={ex.id} />
-        </div>
+        {/* With no camera the figure is already on the big stage; it is not shown twice. */}
+        {view.noPicture ? null : (
+          <div className="hm-figure" style={{ margin: '0.3em 0' }}>
+            <DemoFigure motion={ex.id} periodMs={FIGURE_PERIOD_MS} restartKey={ex.id} />
+          </div>
+        )}
         <ol className="hm-steps">
           {ex.steps.map((s) => (
             <li key={s}>{s}</li>
@@ -332,10 +368,11 @@ function StagePanel({ view, runtime }: { view: HomeView; runtime: HomeRuntime })
             <strong aria-live="polite" aria-atomic>{ex.count}</strong>
           </div>
           <div>
-            <p className="hm-count-of">做了 <b>{ex.count}</b> 下，共 <b>{ex.goal}</b> 下</p>
-            {ex.sets > 1 ? <p className="hm-count-of">第 {ex.set} 組，共 {ex.sets} 組</p> : null}
+            <p className="hm-count-of"><span>做了 <b>{ex.count}</b> 下，</span><span>共 <b>{ex.goal}</b> 下</span></p>
+            {ex.sets > 1 ? <p className="hm-count-of"><span>第 {ex.set} 組，</span><span>共 {ex.sets} 組</span></p> : null}
           </div>
         </div>
+        <RepMarks marks={view.followAlong ? Array.from({ length: ex.count }, () => 'led' as const) : ex.marks} goal={ex.goal} />
         {ex.showDemo ? (
           <div className="hm-figure" style={{ marginTop: '0.5em' }}>
             <DemoFigure motion={ex.id} periodMs={FIGURE_PERIOD_MS} restartKey={`${ex.id}-again`} />
@@ -345,6 +382,41 @@ function StagePanel({ view, runtime }: { view: HomeView; runtime: HomeRuntime })
     )
   }
   return null
+}
+
+/** The same three steps the demonstration showed, kept in view under the coach where the screen has room to spare (see .hm-keys). */
+function KeyPoints({ view }: { view: HomeView }) {
+  const ex = view.exercise
+  if (view.stage !== 'training' || !ex || ex.showDemo) return null
+  return (
+    <section className="hm-panel hm-keys" aria-labelledby="hm-keys">
+      <h3 id="hm-keys">這個動作的要領</h3>
+      <ol className="hm-steps">
+        {ex.steps.map((line) => <li key={line}>{line}</li>)}
+      </ol>
+    </section>
+  )
+}
+
+/**
+ * One mark for each repetition of this set: filled when it reached the target, half when it was counted but came
+ * up short, plain when it was only led. What the marks mean is also said in words, for anyone who cannot tell
+ * them apart by sight.
+ */
+function RepMarks({ marks, goal }: { marks: readonly RepMark[]; goal: number }) {
+  if (goal <= 0 || goal > 12) return null
+  const reached = marks.filter((m) => m === 'reached').length
+  const short = marks.filter((m) => m === 'short').length
+  const led = marks.filter((m) => m === 'led').length
+  const words = marks.length === 0 ? '還沒開始' : led === marks.length ? `跟著做了 ${led} 下` : short === 0 ? `${reached} 下都到位` : `${reached} 下到位，${short} 下還差一點`
+  return (
+    <div className="hm-marks">
+      <div className="hm-marks-row" aria-hidden>
+        {Array.from({ length: goal }, (_, i) => <i key={i} data-mark={marks[i] ?? 'todo'} />)}
+      </div>
+      <p className="hm-marks-words">{words}</p>
+    </div>
+  )
 }
 
 function CheckRow({ state, ok, wait }: { state: CheckState; ok: string; wait: string }) {
@@ -377,7 +449,9 @@ function CoachPanel({ snap }: { snap: HomeSnapshot }) {
         : '小葉教練在旁邊看著，需要的時候會提醒您'
       : coach.state === 'checking'
         ? '正在叫小葉教練'
-        : coach.state === 'off'
+        : snap.view.noPicture
+          ? '這一次沒有用鏡頭，我看不到您。我會帶著您做、幫您數，但不會說您做得對不對。'
+          : coach.state === 'off'
           ? `AI 教練沒有開：${coach.reason ?? ''}。動作由骨架規則判斷，提醒是固定句子。`
           : 'AI 教練這次沒有上場，動作由骨架規則判斷，提醒是固定句子。'
   return (
@@ -395,7 +469,7 @@ function CoachPanel({ snap }: { snap: HomeSnapshot }) {
 
 /** The one instruction of the moment, from what the rules see right now. */
 function liveLine(ex: HomeExerciseView, followAlong: boolean): { text: string; tone: 'plain' | 'good' | 'adjust' } {
-  if (followAlong) return { text: '跟著節奏，慢慢做', tone: 'plain' }
+  if (followAlong) return { text: ex.ledPeriodMs ? '跟著示範，慢慢做' : '跟著節奏，慢慢做', tone: 'plain' }
   const g = ex.guide
   if (g?.fix === 'safeMax') return { text: '到這裡就好，慢慢放下', tone: 'adjust' }
   if (g?.fix) {
@@ -420,22 +494,22 @@ function clock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-interface Problem { title: string; detail: string; steps?: string[]; retry: boolean }
+interface Problem { title: string; detail: string; steps?: string[]; retry: boolean; /** Offer the guided session that needs no camera. */ withoutCamera?: boolean }
 
 /** A camera or model that is not working, in words a person can act on. Null while everything is fine. */
 function sourceProblem(snap: HomeSnapshot): Problem | null {
   const { status, detail, kind } = snap.source
-  if (kind === 'replay' || status === 'running' || status === 'idle') return null
+  if (kind !== 'camera' || status === 'running' || status === 'idle') return null
   switch (status) {
     case 'starting':
       return detail ? { title: '鏡頭還沒有打開', detail: '瀏覽器可能正在問您要不要讓這個網頁使用鏡頭。', steps: ['看看畫面上方有沒有跳出詢問', '按「允許」'], retry: false } : null
     case 'denied':
-      return { title: '鏡頭沒有打開', detail: '這個網頁沒有得到使用鏡頭的許可。鏡頭畫面只在這台裝置上即時分析，不會被存下來，也不會上傳。', steps: ['按網址列左邊的圖示', '把「攝影機」改成「允許」', '回到這裡按「再試一次」'], retry: true }
+      return { title: '鏡頭沒有打開', detail: '這個網頁沒有得到使用鏡頭的許可。鏡頭畫面只在這台裝置上即時分析，不會被存下來，也不會上傳。', steps: ['按網址列左邊的圖示', '把「攝影機」改成「允許」', '回到這裡按「再試一次」'], retry: true, withoutCamera: true }
     case 'noCamera':
-      return { title: '找不到鏡頭', detail: '這台裝置沒有鏡頭，或鏡頭正被別的程式使用。', steps: ['關掉其他正在用鏡頭的程式（例如視訊會議）', '外接鏡頭請確認已經插好', '按「再試一次」'], retry: true }
+      return { title: '找不到鏡頭', detail: '這台裝置沒有鏡頭，或鏡頭正被別的程式使用。', steps: ['關掉其他正在用鏡頭的程式（例如視訊會議）', '外接鏡頭請確認已經插好', '按「再試一次」'], retry: true, withoutCamera: true }
     case 'modelMissing':
-      return { title: '這台裝置還沒有裝好', detail: '辨識動作需要的模型檔還沒有安裝。請在專案資料夾執行 bash scripts/fetch-models.sh，再重新整理這一頁。', retry: false }
+      return { title: '現在沒辦法用鏡頭看動作', detail: '這台裝置還沒有裝好辨識動作的程式。（給安裝的人：在專案資料夾執行 bash scripts/fetch-models.sh，再重新整理這一頁。）', retry: false, withoutCamera: true }
     default:
-      return { title: '鏡頭出了一點問題', detail: detail ?? '請再試一次。如果還是不行，重新整理這一頁。', retry: true }
+      return { title: '鏡頭出了一點問題', detail: detail ?? '請再試一次。如果還是不行，重新整理這一頁。', retry: true, withoutCamera: true }
   }
 }

@@ -44,6 +44,9 @@ export interface CoachLine {
   text: string
 }
 
+/** How one repetition of the current set went: reached the target, counted but short of it, or led without judging. */
+export type RepMark = 'reached' | 'short' | 'led'
+
 export interface HomeExerciseView {
   id: ExerciseId
   name: string
@@ -54,6 +57,8 @@ export interface HomeExerciseView {
   sets: number
   count: number
   goal: number
+  /** One mark per repetition done in this set, in order. */
+  marks: readonly RepMark[]
   /** How far along the current repetition is, 0..1. */
   progress: number
   tone: FrameTone
@@ -62,6 +67,8 @@ export interface HomeExerciseView {
   guide: LiveGuide | null
   /** Show the demonstration figure again beside the picture. */
   showDemo: boolean
+  /** While being led by the clock: how long one repetition takes. Null when the movement is being read from the picture. */
+  ledPeriodMs: number | null
 }
 
 export interface HomeView {
@@ -93,6 +100,10 @@ export interface HomeView {
   unclear: { hint: string | null } | null
   /** Recognition was given up for this session: the coach leads and nothing is judged or counted as done properly. */
   followAlong: boolean
+  /** There is no camera in this session at all: it is led by the clock from start to finish. */
+  noPicture: boolean
+  /** Goes up by one each time counting starts or starts again, so that a figure moving in time can start with it. */
+  starts: number
   coach: (CoachLine & { until: number }) | null
   /** Repetitions done and still to do across the whole routine, and a rough time left. */
   progress: { done: number; total: number; remainingMs: number }
@@ -133,6 +144,8 @@ export interface HomeResult {
   framing: Framing | null
   endReason: EndReason
   followAlong: boolean
+  /** No camera was used: every repetition was led by the clock and none was judged. */
+  noPicture?: boolean
   exercises: HomeExerciseResult[]
   totals: { reps: number; goal: number; reached: number; steady: number; paced: number; led: number }
   coach: (CoachLine & { atMs: number })[]

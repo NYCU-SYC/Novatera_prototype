@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { requireExercise, type ExerciseId } from '@/core/exercises'
 import { CameraPoseSource } from '@/perception/cameraSource'
+import { NoPictureSource } from '@/perception/noPictureSource'
 import { homeActor, ReplayPoseSource } from '@/perception/replaySource'
 import type { PoseSource } from '@/perception/source'
 import { DEMO_EXERCISES, demoPlan, getPlan } from './engine/plans'
@@ -113,7 +114,17 @@ export function PlanFlow() {
     if (step === 'care') return <Care onNext={() => setAfter({ result, step: 'report' })} />
     return <Report result={result} summary={summary ?? result.summary} onHome={home} />
   }
-  if (runtime) return <SessionScreen runtime={runtime} onLeave={home} />
+  if (runtime)
+    return (
+      <SessionScreen
+        runtime={runtime}
+        onLeave={home}
+        onWithoutCamera={() => {
+          end()
+          begin(plan, new NoPictureSource(), { demo: false, simulated: false })
+        }}
+      />
+    )
 
   if (unwell) {
     return (
@@ -219,7 +230,17 @@ export function DemoFlow() {
     if (step === 'care') return <Care onNext={() => setAfter({ result, step: 'report' })} />
     return <Report result={result} summary={summary ?? result.summary} onHome={home} onAgain={again} againLabel="再示範一次" />
   }
-  if (runtime) return <SessionScreen runtime={runtime} onLeave={again} />
+  if (runtime)
+    return (
+      <SessionScreen
+        runtime={runtime}
+        onLeave={again}
+        onWithoutCamera={() => {
+          end()
+          begin(demoPlan(exercise), new NoPictureSource(), { demo: true, simulated: false })
+        }}
+      />
+    )
 
   const cameraLine = camera === 'running' ? '鏡頭已經準備好' : camera === 'denied' ? '鏡頭沒有得到許可，可以改用模擬人形' : camera === 'noCamera' ? '找不到鏡頭，可以改用模擬人形' : camera === 'modelMissing' ? '這台裝置還沒有安裝辨識模型，可以改用模擬人形' : camera === 'error' ? '鏡頭出了問題，可以改用模擬人形' : '正在打開鏡頭'
   return (
@@ -231,22 +252,20 @@ export function DemoFlow() {
       <p className="hm-lead">選一個動作，跟著做幾下，看看 AI 怎麼陪您運動。全程大約一分鐘。</p>
 
       <h2 className="hm-h" id="hm-demo-move">做哪一個動作</h2>
-      <ul className="hm-plans" role="radiogroup" aria-labelledby="hm-demo-move">
+      <div className="hm-plans" role="radiogroup" aria-labelledby="hm-demo-move">
         {DEMO_EXERCISES.map((id) => {
           const def = requireExercise(id)
           return (
-            <li key={id}>
-              <button type="button" role="radio" aria-checked={exercise === id} className="hm-plan" onClick={() => setExercise(id)}>
+              <button key={id} type="button" role="radio" aria-checked={exercise === id} className="hm-plan" onClick={() => setExercise(id)}>
                 <span className="hm-plan-pic" aria-hidden><UserRound /></span>
                 <span>
                   <span className="hm-plan-name">{def.name}</span>
                   <span className="hm-plan-what">{def.lifeMeaning}</span>
                 </span>
               </button>
-            </li>
           )
         })}
-      </ul>
+      </div>
 
       <h2 className="hm-h" id="hm-demo-source">畫面來源</h2>
       <div className="hm-choice" role="radiogroup" aria-labelledby="hm-demo-source" style={{ marginTop: '0.6em' }}>

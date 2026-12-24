@@ -13,7 +13,7 @@ import type { SpeechLine } from '@/core/speech/queue'
 import { renderPhrase, type PhraseKey } from '@/core/speech/phrases'
 import { hintLine, LINES } from './lines'
 import { repMs, UPPER_BODY_OK } from './plans'
-import type { CheckState, CoachLine, EndReason, HomeExerciseResult, HomeExerciseView, HomePlan, HomeResult, HomeStage, HomeView, PauseReason } from './types'
+import type { CheckState, CoachLine, EndReason, HomeExerciseResult, HomeExerciseView, HomePlan, HomeResult, HomeStage, HomeView, PauseReason, RepMark } from './types'
 
 /**
  * One exercise session at home, from "let me see you" to the result.
@@ -39,6 +39,8 @@ export interface HomeSessionOptions {
   demo: boolean
   /** The picture is the labelled stand-in figure. */
   simulated: boolean
+  /** No camera at all: the whole session is led by the clock, and nothing is judged. */
+  noPicture?: boolean
   params: Params
 }
 
@@ -89,6 +91,8 @@ const COACH_SHOW_MS = 6000
 const REST_SKIP_AFTER_MS = 4000
 const AT_TARGET = 0.95
 const SHOW_DEMO_MS = 9000
+/** With no frames arriving (no camera), a led set is moved along by the timer this often. */
+const LEAD_TICK_MS = 150
 
 const UPPER: readonly LandmarkName[] = ['leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftWrist', 'rightWrist']
 const HIPS: ReadonlySet<LandmarkName> = new Set<LandmarkName>(['leftHip', 'rightHip'])
@@ -140,6 +144,11 @@ export class HomeSession {
   private showDemoUntil = 0
   private safeMaxSpokenAt = -Infinity
   private wasReached = false
+  private marks: RepMark[] = []
+  private ledSeen = 0
+  private starts = 0
+  /** When the pause that interrupted a set began; the time since then is taken out of a led set. */
+  private pausedFrom: number | null = null
   private lastFrameAt = 0
 
   private coachLine: HomeView['coach'] = null
@@ -157,6 +166,7 @@ export class HomeSession {
     this.tracker = new FramingTracker(this.p['quality.minVisibility'])
     this.gate = new QualityGate(this.p, this.gateOptions(requireExercise(opts.plan.items[0]!.exerciseId)))
     this.clarity = new ClarityTracker(this.p)
+    this.followAlong = Boolean(opts.noPicture)
   }
 
   // ------------------------------------------------------------------ in
@@ -384,9 +394,16 @@ export class HomeSession {
       this.safeMaxSpokenAt = t
       this.deps.say({ text: LINES.enough, priority: 'safety' })
     }
+    if (this.followAlong && out.count > this.ledSeen) {
+      // Led by the clock: a soft tick marks each repetition, so the pace can be heard as well as seen.
+      this.ledSeen = out.count
+      this.deps.sound('rep')
+      if (!out.setEnd && out.goal >= 3 && out.count === out.goal - 1) this.deps.say({ text: LINES.lastOne, priority: 'feedback' })
+    }
     if (out.rep) {
       this.idleCount = 0
       this.accNow.reps.push(out.rep)
+      this.marks.push(!out.rep.verified ? 'led' : out.rep.grade === 'achieved' ? 'reached' : 'short')
       this.deps.sound('rep')
       if (out.say) this.utter(out.say)
       else if (!out.setEnd && out.goal >= 3 && out.count === out.goal - 1) this.deps.say({ text: LINES.lastOne, priority: 'feedback' })
@@ -443,6 +460,7 @@ export class HomeSession {
     this.startedT = t
     this.now = t
     this.startedWall = this.deps.wallClock()
+    if (this.opts.noPicture) this.deps.say({ text: LINES.noPicture, priority: 'instruction' })
     this.startExercise(0, t)
   }
 
@@ -470,6 +488,11 @@ export class HomeSession {
       case 'training':
         // No picture at all for a while: the camera has stalled or been covered.
         if (!this.followAlong && t - this.lastFrameAt >= ABSENT_PAUSE_MS) this.enterPause('absent', t)
+        // Being led, and no frames are coming (there is no camera): the clock moves the set along.
+        else if (this.followAlong && this.runner && t - this.lastFrameAt >= LEAD_TICK_MS) {
+          this.lastFrameAt = t
+          this.handle(t, this.runner.update({ t, landmarks: [], aspect: 16 / 9, people: 0 }, false))
+        }
         break
       default:
         break
@@ -535,6 +558,15 @@ export class HomeSession {
     } else if (this.pendingNextSet) this.runner.startNextSet()
     this.pendingNextSet = false
     this.setStage('training', t)
+    if (this.pausedFrom !== null) {
+      // Back in the middle of a set after a pause: the time away is not part of the set.
+      this.runner?.skipTime(t - this.pausedFrom)
+      this.pausedFrom = null
+    } else {
+      this.marks = []
+      this.ledSeen = 0
+    }
+    this.starts += 1
     this.setStartedAt = t
     this.lastFrameAt = t
     this.wasReached = false
@@ -591,6 +623,8 @@ export class HomeSession {
     this.runner = new ExerciseRunner(this.p, acc.def, { ...acc.item, sets: Math.max(1, acc.sets - done) }, { cueFrequency: this.opts.cueFrequency, sessionsCompleted: this.opts.sessionsCompleted }, this.neutral, undefined, true)
     acc.sets = done + Math.max(1, acc.sets - done)
     this.live = null
+    this.marks = []
+    this.ledSeen = 0
     this.setStartedAt = t
   }
 
@@ -614,7 +648,10 @@ export class HomeSession {
     if (wasAway) this.deps.say({ text: LINES.back, priority: 'instruction' })
     this.idleCount = 0
     // Back in the middle of a set: count in again, and carry on from the same count.
-    if (this.stage === 'training') this.enterReady(t)
+    if (this.stage === 'training') {
+      this.pausedFrom = from.since
+      this.enterReady(t)
+    }
   }
 
   private finish(reason: EndReason, t: number): void {
@@ -684,6 +721,7 @@ export class HomeSession {
       framing: this.tracker.framing,
       endReason,
       followAlong: this.followAlong,
+      ...(this.opts.noPicture ? { noPicture: true } : {}),
       exercises,
       totals,
       coach: this.coachLog,
@@ -709,6 +747,7 @@ export class HomeSession {
         set: Math.min(acc.sets, (this.runner?.record.length ?? acc.setsDone) + 1),
         sets: acc.sets,
         count: out?.count ?? 0,
+        marks: this.stage === 'training' ? this.marks : [],
         goal: out?.goal ?? acc.item.reps * perSide,
         progress: out?.progress ?? 0,
         tone: out?.tone ?? 'neutral',
@@ -716,6 +755,7 @@ export class HomeSession {
         cueText: cueKey ? renderPhrase(cueKey, { length: 'short', addressAs: this.opts.addressAs }) : null,
         guide: out?.guide ?? null,
         showDemo: t < this.showDemoUntil,
+        ledPeriodMs: this.followAlong && this.runner ? this.runner.ledPeriodMs : null,
       }
     }
     return {
@@ -734,6 +774,8 @@ export class HomeSession {
       paused: this.paused ? { reason: this.paused.reason, line: this.paused.line } : null,
       unclear: this.unclear,
       followAlong: this.followAlong,
+      noPicture: Boolean(this.opts.noPicture),
+      starts: this.starts,
       coach: this.coachLine,
       progress: this.progress(),
       elapsedMs: this.startedT === null ? 0 : Math.round(t - this.startedT),

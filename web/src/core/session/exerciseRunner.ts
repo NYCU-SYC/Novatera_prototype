@@ -236,8 +236,18 @@ export class ExerciseRunner {
     return this.finishSet(t)
   }
 
+  /** Time that passed while the session was paused does not count towards a set that is being led by the clock. */
+  skipTime(ms: number): void {
+    if (this.ledAt !== null && ms > 0) this.ledAt += ms
+  }
+
+  /** How long one led repetition takes. */
+  get ledPeriodMs(): number {
+    return this.params['tempo.upMs'] + this.params['tempo.holdMs'] + this.params['tempo.downMs'] + 1000
+  }
+
   private lead(t: number): RunnerOutput {
-    const period = this.params['tempo.upMs'] + this.params['tempo.holdMs'] + this.params['tempo.downMs'] + 1000
+    const period = this.ledPeriodMs
     if (this.ledAt === null) this.ledAt = t
     const elapsed = t - this.ledAt
     const led = Math.min(this.goal, Math.floor(elapsed / period))

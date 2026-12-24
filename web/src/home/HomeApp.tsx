@@ -92,12 +92,11 @@ function Today() {
       </ul>
 
       <h2 className="hm-h" id="hm-plans">今天想做哪一種</h2>
-      <ul className="hm-plans" role="radiogroup" aria-labelledby="hm-plans">
+      <div className="hm-plans" role="radiogroup" aria-labelledby="hm-plans">
         {HOME_PLANS.map((p) => {
           const Icon = AREA_ICON[p.area]
           return (
-            <li key={p.id}>
-              <button type="button" role="radio" aria-checked={p.id === plan.id} className="hm-plan" onClick={() => setPlanId(p.id)}>
+              <button key={p.id} type="button" role="radio" aria-checked={p.id === plan.id} className="hm-plan" onClick={() => setPlanId(p.id)}>
                 <span className="hm-plan-pic" aria-hidden><Icon /></span>
                 <span>
                   <span className="hm-plan-name">{p.name}</span>
@@ -105,14 +104,16 @@ function Today() {
                 </span>
                 <span className="hm-plan-min">約 {p.minutes} 分鐘</span>
               </button>
-            </li>
           )
         })}
-      </ul>
+      </div>
 
-      <button type="button" className="hm-btn hm-btn--big hm-btn--wide" style={{ marginTop: '1em' }} onClick={() => navigate(`/home/go/${plan.id}`)}>
-        <Play aria-hidden />開始{plan.name}
-      </button>
+      {/* Stays at the bottom edge of the screen while the list above scrolls, so "start" never has to be looked for. */}
+      <div className="hm-startbar">
+        <button type="button" className="hm-btn hm-btn--big hm-btn--wide" onClick={() => navigate(`/home/go/${plan.id}`)}>
+          <Play aria-hidden />開始{plan.name}
+        </button>
+      </div>
 
       <nav className="hm-row" style={{ marginTop: '1em' }} aria-label="其他">
         <Link to="/home/demo" className="hm-btn hm-btn--quiet"><Timer aria-hidden />一分鐘體驗</Link>

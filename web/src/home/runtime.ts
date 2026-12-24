@@ -16,7 +16,7 @@ import type { HomeProfile } from './store'
 export interface HomeSnapshot {
   view: HomeView
   caption: string | null
-  source: { status: SourceStatus; detail: string | null; kind: 'camera' | 'replay' }
+  source: { status: SourceStatus; detail: string | null; kind: PoseSource['kind'] }
   coach: CoachStatus & { thinking: boolean }
   voice: 'synth' | 'captionsOnly'
   /** The closing sentences, once the result is in: the fixed wording, or the model's when it passed the check. */
@@ -67,6 +67,7 @@ export class HomeRuntime {
         targetFactor: opts.profile.gentle ? 0.85 : 1,
         demo: opts.demo,
         simulated: opts.simulated,
+        noPicture: opts.source.kind === 'none',
         params: DEFAULT_PARAMS,
       },
       {

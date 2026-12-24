@@ -82,7 +82,11 @@ export function Report({ result, summary, onHome, onAgain, againLabel }: { resul
           <Measure name="節奏剛好" n={t.paced} of={t.reps} what="不急，慢慢做完一下" />
         </ul>
       ) : null}
-      {result.followAlong ? <p className="hm-note" style={{ marginTop: '0.8em' }}>這一次有一段是「跟著做」：鏡頭看不清楚，所以沒有判斷動作，也沒有算進上面的數字。跟著做了 {t.led} 下。</p> : null}
+      {result.noPicture ? (
+        <p className="hm-note" style={{ marginTop: '0.8em' }}>這一次沒有用鏡頭，是看著示範跟著做的。畫面看不到您，所以上面是帶著您數的下數，沒有判斷動作做得怎麼樣。</p>
+      ) : result.followAlong ? (
+        <p className="hm-note" style={{ marginTop: '0.8em' }}>這一次有一段是「跟著做」：鏡頭看不清楚，所以沒有判斷動作，也沒有算進上面的數字。跟著做了 {t.led} 下。</p>
+      ) : null}
 
       {summary.tip || summary.source === 'model' ? (
         <div className="hm-quote">
@@ -135,7 +139,7 @@ export function Report({ result, summary, onHome, onAgain, againLabel }: { resul
           <Home aria-hidden />回首頁
         </button>
       </div>
-      <p className="hm-fine">這些數字是鏡頭估計出來的，可能有誤差，只給您自己參考，不是醫療評估。運動後如果疼痛、頭暈或胸悶沒有好轉，請聯絡家人或醫療人員。</p>
+      <p className="hm-fine" style={{ marginTop: '1.2em' }}>{result.noPicture ? '這些數字是依時間帶著數的' : '這些數字是鏡頭估計出來的'}，可能有誤差，只給您自己參考，不是醫療評估。運動後如果疼痛、頭暈或胸悶沒有好轉，請聯絡家人或醫療人員。</p>
     </main>
   )
 }

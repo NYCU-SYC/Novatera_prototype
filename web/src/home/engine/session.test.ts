@@ -184,12 +184,104 @@ describe('a session at home', () => {
     expect(v.result!.summary.headline).toBe(`做了 ${reps} 下，其中 ${reached} 下到位。`)
   })
 
+  it('keeps a mark for each repetition of the set in hand, and starts the next set clean', () => {
+    const s = setup(SHORT)
+    const mid = s.until((v) => v.stage === 'training' && v.exercise!.count === 2)
+    expect(mid.exercise!.marks).toEqual(['reached', 'reached'])
+    const rest = s.until((v) => v.stage === 'rest')
+    expect(rest.exercise!.marks).toEqual([])
+    const again = s.until((v) => v.stage === 'training' && v.exercise!.count === 1)
+    expect(again.exercise!.marks).toEqual(['reached'])
+    // A movement that stops short is still counted, and is marked as short.
+    const low = setup({ ...SHORT, items: [{ exerciseId: 'arm-abduction', reps: 3, sets: 1, restSeconds: 8 }] }, {}, { effort: 0.75 })
+    const v = low.until((x) => x.stage === 'training' && x.exercise!.count === 2)
+    expect(v.exercise!.marks).toEqual(['short', 'short'])
+  })
+
   it('never asks for more than the exercise library\'s own target', () => {
     const easy = setup({ ...SHORT, items: [{ exerciseId: 'arm-abduction', reps: 3, sets: 1, restSeconds: 5 }] }, { targetFactor: 0.8 }, { effort: 0.82 })
     expect(easy.until(done).result!.totals).toMatchObject({ reps: 3, reached: 3 })
     // A factor above 1 is ignored: the same movement that is on target at 1 stays on target.
     const pushed = setup({ ...SHORT, items: [{ exerciseId: 'arm-abduction', reps: 3, sets: 1, restSeconds: 5 }] }, { targetFactor: 1.4 })
     expect(pushed.until(done).result!.totals).toMatchObject({ reps: 3, reached: 3 })
+  })
+})
+
+describe('a session with no camera at all', () => {
+  /** Nothing but the clock: no frame is ever delivered. */
+  function clockOnly(plan: HomePlan, over: Partial<HomeSessionOptions> = {}) {
+    const said: SpeechLine[] = []
+    const sounds: string[] = []
+    let t = 1000
+    const session = new HomeSession(
+      { plan, addressAs: '', cueFrequency: 'standard', sessionsCompleted: 0, targetFactor: 1, demo: false, simulated: false, noPicture: true, params: DEFAULT_PARAMS, ...over },
+      { say: (l) => said.push(l), speechIdle: () => true, sound: (k) => sounds.push(k), wallClock: () => 1_800_000_000_000 },
+    )
+    const stages: string[] = []
+    const until = (pred: (v: HomeView) => boolean, limitMs = 900_000): HomeView => {
+      const end = t + limitMs
+      for (;;) {
+        t += 100
+        session.tick(t)
+        const v = session.view
+        const tag = v.paused ? `paused:${v.paused.reason}` : v.stage
+        if (stages[stages.length - 1] !== tag) stages.push(tag)
+        if (pred(v)) return v
+        if (t > end) throw new Error(`not reached; at ${tag}, count ${v.exercise?.count}`)
+      }
+    }
+    return { session, said, sounds, stages, until, time: () => t - 1000 }
+  }
+
+  it('leads the whole routine by the clock, judges nothing, and says so in the result', () => {
+    const s = clockOnly(SHORT)
+    const v = s.until(done)
+    const r = v.result!
+    // No position check: there is nothing to check a position with.
+    expect(s.stages).toEqual(['intro', 'ready', 'training', 'rest', 'ready', 'training', 'rest', 'intro', 'ready', 'training', 'done'])
+    expect(r.endReason).toBe('completed')
+    expect(r.noPicture).toBe(true)
+    expect(r.followAlong).toBe(true)
+    expect(r.totals).toMatchObject({ reps: 0, reached: 0, steady: 0, paced: 0, led: 10 })
+    expect(r.summary).toEqual({ headline: '跟著做了 10 下。', tip: null, source: 'template' })
+    expect(r.coach).toEqual([])
+    expect(s.said[0]!.text).toBe('這一次不用鏡頭。請看著畫面上的示範，跟著慢慢做。')
+    // A tick for each repetition, so the pace can be heard.
+    expect(s.sounds.filter((k) => k === 'rep')).toHaveLength(10)
+  })
+
+  it('never claims a repetition reached its target', () => {
+    const s = clockOnly(SHORT)
+    const v = s.until((x) => x.stage === 'training' && x.exercise!.count === 2)
+    expect(v.noPicture).toBe(true)
+    expect(v.exercise!.marks).toEqual([])
+    expect(v.exercise!.guide).toBeNull()
+    expect(v.exercise!.ledPeriodMs).toBeGreaterThan(3000)
+    expect(s.session.coachSnapshot().active).toBe(false)
+  })
+
+  it('does not count the time spent paused', () => {
+    const s = clockOnly({ ...SHORT, items: [{ exerciseId: 'arm-abduction', reps: 4, sets: 1, restSeconds: 8 }] })
+    s.until((x) => x.stage === 'training' && x.exercise!.count === 1)
+    s.session.pause()
+    // A long pause: far longer than the rest of the set would take.
+    s.until(() => s.time() > 200_000)
+    expect(s.session.view.paused?.reason).toBe('user')
+    s.session.resume()
+    const back = s.until((x) => x.stage === 'training')
+    expect(back.exercise!.count).toBe(1)
+    const v = s.until(done)
+    expect(v.result!.totals.led).toBe(4)
+  })
+
+  it('still stops at once on "I don\'t feel well"', () => {
+    const s = clockOnly(SHORT)
+    s.until((x) => x.stage === 'training' && x.exercise!.count === 2)
+    s.session.stop('discomfort')
+    const r = s.session.view.result!
+    expect(r.endReason).toBe('discomfort')
+    expect(r.totals.led).toBe(2)
+    expect(s.said[s.said.length - 1]).toMatchObject({ text: '好，我們先停下來。請慢慢坐好，深呼吸。', priority: 'safety' })
   })
 })
 

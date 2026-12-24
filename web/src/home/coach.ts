@@ -73,7 +73,7 @@ export class HomeCoach {
   async init(enabled: boolean): Promise<void> {
     if (!enabled || this.source.kind !== 'camera') {
       // The stand-in figure is a drawing: there is nothing for a vision model to look at, and pretending otherwise would be a lie.
-      this.status = { state: 'off', model: null, reason: this.source.kind !== 'camera' ? '模擬人形沒有鏡頭畫面，AI 教練不會看' : '已在設定裡關閉' }
+      this.status = { state: 'off', model: null, reason: this.source.kind === 'none' ? '這一次沒有用鏡頭' : this.source.kind !== 'camera' ? '這是模擬人形，沒有鏡頭畫面可以看' : '已在設定裡關閉' }
       this.onChange()
       return
     }

@@ -42,7 +42,7 @@ export interface StationSink {
 export interface StationState {
   view: StationView
   speech: SpeechState
-  source: { kind: 'camera' | 'replay'; status: SourceStatus; detail: string | null }
+  source: { kind: PoseSource['kind']; status: SourceStatus; detail: string | null }
   voice: 'synth' | 'captionsOnly'
   alerts: StationAlert[]
   alarm: boolean

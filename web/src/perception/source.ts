@@ -27,7 +27,8 @@ export interface LatencyStats {
 }
 
 export interface PoseSource {
-  readonly kind: 'camera' | 'replay'
+  /** `none`: no picture at all (the home version's guided session when the camera cannot be used). */
+  readonly kind: 'camera' | 'replay' | 'none'
   readonly status: SourceStatus
   readonly detail: string | null
   /** The live picture to show the person, when there is one. */

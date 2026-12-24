@@ -40,6 +40,12 @@ export interface PlanItem {
   target: Partial<Record<Side, number>>
   /** The therapist's safe range upper bound per side, if set. */
   safeMax?: Partial<Record<Side, number>>
+  /** Rest between sets for this exercise, when the therapist set one; otherwise the organisation's default. */
+  restSeconds?: number
+  /** What the therapist prescribed, when the rep count was moved inside their allowed range. */
+  baseReps?: number
+  adjustedBy?: number
+  adjustedWhy?: string | null
 }
 
 export interface SessionPlan {

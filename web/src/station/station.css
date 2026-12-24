@@ -566,3 +566,58 @@ button.st-exit {
   justify-content: center;
   border-width: calc(var(--u) * 0.4);
 }
+
+/* ---- pages the shell adds around the session flow: closing page, coach, link status ---- */
+
+.st-row {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+
+.st-linknote {
+  position: fixed;
+  left: 50%;
+  top: 0.5rem;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--color-fog-600);
+  color: #fff;
+  font-size: clamp(0.8rem, 1.6vh, 1.1rem);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.st-choice {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  min-height: calc(13 * var(--u));
+  padding: 0 calc(3 * var(--u));
+  border: calc(0.4 * var(--u)) solid var(--st-line, var(--color-ink-200));
+  border-radius: calc(2 * var(--u));
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.62;
+}
+
+.st-choice[data-active='true'] {
+  opacity: 1;
+  border-color: var(--color-leaf-500);
+  background: color-mix(in srgb, var(--color-leaf-500) 12%, transparent);
+}
+
+.st-choice-gap {
+  width: calc(9 * var(--u));
+  flex: none;
+}
+
+.st-stage .lm-compare {
+  --lm-max: calc(70 * var(--u));
+}

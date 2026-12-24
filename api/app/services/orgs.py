@@ -22,7 +22,7 @@ def effective_params(db: Session, org_id: uuid.UUID) -> dict[str, float]:
 def features(db: Session, org_id: uuid.UUID) -> dict[str, bool]:
     out = {k: v["default"] for k, v in FEATURES.items()}
     for f in db.scalars(select(FeatureFlag).where(FeatureFlag.org_id == org_id)):
-        if f.key in out:
+        if f.key in out and FEATURES[f.key].get("built", True):
             out[f.key] = f.enabled
     return out
 

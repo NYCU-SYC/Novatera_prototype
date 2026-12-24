@@ -101,6 +101,8 @@ def check_plan(items: list[dict], max_minutes: int, auto_adjust_reps: int, clien
         name = d["name"]
         if it["exerciseId"] in disabled:
             blockers.append(f"「{name}」已在本機構的動作庫停用")
+        if d.get("input") == "hand":
+            blockers.append(f"「{name}」需要手部追蹤，這個版本還沒有完成，暫時不能排入方案")
         if d.get("standingPermit") and not client.standing_permit:
             standing_ok = False
             blockers.append(f"「{name}」需要站立許可，這位個案目前僅限坐姿")

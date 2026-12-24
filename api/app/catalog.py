@@ -40,7 +40,8 @@ FEATURES: dict[str, dict] = {
     "llmNarrative": {"label": "報告敘述草稿（LLM）", "phase": 2, "default": True, "elderFacing": False},
     "llmSummary": {"label": "訓練後個人化摘要（LLM）", "phase": 2, "default": True, "elderFacing": True},
     "aiCoach": {"label": "AI 教練問答", "phase": 4, "default": True, "elderFacing": True},
-    "handTracking": {"label": "手部追蹤（握拳張開）", "phase": 2, "default": True, "elderFacing": True},
+    # Not built yet: the switch is shown, greyed out, so nobody assumes it works.
+    "handTracking": {"label": "手部追蹤（握拳張開）", "phase": 2, "default": False, "elderFacing": True, "built": False},
     "vlmSceneCheck": {"label": "本機 VLM 場景檢查", "phase": 2, "default": True, "elderFacing": False},
     "familyView": {"label": "家屬檢視", "phase": 4, "default": True, "elderFacing": False},
     "elderTrends": {"label": "長者端進步趨勢頁", "phase": 2, "default": True, "elderFacing": True},

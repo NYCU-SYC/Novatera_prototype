@@ -363,3 +363,40 @@ def station_patch_profile(client_id: uuid.UUID, body: ProfilePatch, ctx: Station
     if body.needs_onboarding is not None:
         c.needs_onboarding = body.needs_onboarding
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ the coach, opened by staff on a free station
+
+
+class CoachOpenIn(Camel):
+    client_id: uuid.UUID
+
+
+@router.post("/stations/{station_id}/coach")
+def open_coach(station_id: uuid.UUID, body: CoachOpenIn, ctx: UserCtx = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    s = _station(db, ctx.org.id, station_id)
+    client = get_client(db, ctx.org.id, body.client_id)
+    if not org_service.features(db, ctx.org.id).get("aiCoach"):
+        raise HTTPException(409, "「AI 教練問答」功能目前關閉")
+    if ctx.org.demo_mode and not client.demo:
+        raise HTTPException(409, "系統還在示範模式")
+    if (hub.status.get(s.id) or {}).get("stage") not in (None, "standby"):
+        raise HTTPException(409, "這一站正在訓練中，教練問答只在訓練前後開放")
+    if not hub.send_station(s.id, {"type": "coach", "client": client_profile(client, sessions_completed(db, client))}):
+        raise HTTPException(503, "訓練站沒有連線")
+    audit_user(db, ctx, "coach.open", "client", client.id, {"station": str(s.id)})
+    return {"ok": True}
+
+
+class CoachAskIn(Camel):
+    question: str | None = None
+
+
+@router.post("/stations/{station_id}/coach/ask")
+def coach_ask(station_id: uuid.UUID, body: CoachAskIn, ctx: UserCtx = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """Staff tap a suggested question for the person, or close the conversation (no question)."""
+    s = _station(db, ctx.org.id, station_id)
+    msg = {"type": "coachAsk", "question": body.question.strip()[:120]} if body.question and body.question.strip() else {"type": "coachClose"}
+    if not hub.send_station(s.id, msg):
+        raise HTTPException(503, "訓練站沒有連線")
+    return {"ok": True}

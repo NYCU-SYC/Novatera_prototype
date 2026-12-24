@@ -157,6 +157,7 @@ def library(ctx: UserCtx = Depends(current_user), db: Session = Depends(get_db))
             "enabled": s.enabled if s else True, "note": s.note if s else None,
             # No exercise has been through an evaluation set yet, so none is shown as validated.
             "validation": "unvalidated",
+            "available": d["input"] != "hand",
         })
     return {"exercises": out}
 
@@ -570,6 +571,8 @@ def set_feature(key: str, body: FeatureIn, ctx: UserCtx = Depends(require("thera
     f = FEATURES.get(key)
     if not f:
         raise HTTPException(404, "沒有這個功能")
+    if not f.get("built", True):
+        raise HTTPException(409, "這項功能還沒有完成，暫時不能開啟")
     if f["elderFacing"] and not ctx.is_therapist:
         raise HTTPException(403, "長者會用到的功能，要由治療師決定開關")
     row = db.scalar(select(FeatureFlag).where(FeatureFlag.org_id == ctx.org.id, FeatureFlag.key == key))

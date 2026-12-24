@@ -612,7 +612,7 @@ export class SessionDirector {
     for (const i of this.items) {
       const d = requireExercise(i.exerciseId)
       const reps = i.reps * (d.laterality === 'alternating' && i.side === 'both' ? 2 : 1)
-      ms += 40_000 + i.sets * reps * repMs * 0.75 + (i.sets - 1) * p['rest.betweenSetsMs']
+      ms += 40_000 + i.sets * reps * repMs * 0.75 + (i.sets - 1) * (i.restSeconds ? i.restSeconds * 1000 : p['rest.betweenSetsMs'])
     }
     return Math.max(1, Math.round(ms / 60_000))
   }
@@ -1451,7 +1451,9 @@ export class SessionDirector {
     this.go('rest')
     const praise = decision?.say && decision.say.kind === 'praise' ? renderPhrase(decision.say.key, this.settings(), { n: decision.say.n }) : null
     this.restView = { praise, next: nextName, canResume: false }
-    this.restUntil = this.deps.now() + p['rest.betweenSetsMs'] + (decision?.restExtraMs ?? 0)
+    // The therapist's own rest time for this exercise wins over the organisation's default.
+    const own = this.items[this.exerciseIndex]?.restSeconds
+    this.restUntil = this.deps.now() + (own ? own * 1000 : p['rest.betweenSetsMs']) + (decision?.restExtraMs ?? 0)
     this.restAsked = false
     if (decision?.say) this.utter({ ...decision.say, kind: 'info' })
     if (decision?.tired) {

@@ -186,3 +186,58 @@
     opacity: 0.55;
   }
 }
+
+/* The body-landmark comparison: where the hand reached then and now. Shared by the station and the family view. */
+.lm-compare {
+  width: min(100%, var(--lm-max, 26rem));
+  height: auto;
+}
+
+.lm-compare.lm-compact {
+  width: 100%;
+  max-width: 22rem;
+}
+
+.lm-body {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.lm-arm {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.lm-arm-now {
+  stroke: var(--color-leaf-500);
+  opacity: 1;
+}
+
+.lm-dot {
+  fill: currentColor;
+  opacity: 0.55;
+}
+
+.lm-dot-now {
+  fill: var(--color-leaf-500);
+  opacity: 1;
+}
+
+.lm-line {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+  opacity: 0.4;
+}
+
+.lm-label {
+  fill: currentColor;
+  font-size: 13px;
+  font-weight: 600;
+}

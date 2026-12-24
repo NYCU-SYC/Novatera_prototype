@@ -62,7 +62,7 @@ export class StationRuntime {
   constructor(
     readonly source: PoseSource,
     readonly station: StationConfig,
-    params: Params,
+    readonly params: Params,
     private readonly sink: StationSink,
   ) {
     this.speech = new SpeechQueue(this.voice, () => performance.now())

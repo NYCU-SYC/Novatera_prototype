@@ -309,8 +309,9 @@ function LiveStation({ me, onReload, makeSource }: { me: StationMe; onReload: ()
     })
 
     made = rt
-    // Tests drive the replay route through this handle. It is never set on a real station.
-    if (makeSource) (window as unknown as { __nvStation?: StationRuntime }).__nvStation = rt
+    // Tests drive the replay route through this handle.
+    // The development server exposes the same handle, for measuring the real camera and model. Production builds never set it.
+    if (makeSource || import.meta.env.DEV) (window as unknown as { __nvStation?: StationRuntime }).__nvStation = rt
     const offFrame = source.onFrame((frame) => {
       if (RECORDED_STAGES.has(rt.director.view.stage)) recorder.add(frame)
     })

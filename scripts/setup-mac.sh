@@ -8,7 +8,13 @@ cd "$here"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "找不到 $1：$2" >&2; exit 1; }; }
 need node "請安裝 Node 22 以上（https://nodejs.org 或 nvm install 22）"
-need python3 "請安裝 Python 3.11 以上"
+# macOS 內建的 python3 可能是 3.9。依序找一個 3.11 以上的。
+PY=""
+for cand in python3.13 python3.12 python3.11 python3; do
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "找不到 Python 3.11 以上（python3 是 $(python3 --version 2>&1)）。請安裝，例如：brew install python@3.12" >&2; exit 1; }
+echo "使用 $PY（$($PY --version)）"
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || { echo "Node 版本太舊，需要 22 以上（目前 $(node -v)）" >&2; exit 1; }
 
 [ -f .env ] || { cp .env.example .env; echo "已建立 .env（開發用預設值）。"; }
@@ -17,7 +23,7 @@ echo "== 網頁：安裝套件 =="
 (cd web && npm install --no-fund --no-audit)
 
 echo "== 伺服器：建立 Python 環境 =="
-[ -d api/.venv ] || python3 -m venv api/.venv
+[ -d api/.venv ] || "$PY" -m venv api/.venv
 api/.venv/bin/pip install --quiet --upgrade pip
 api/.venv/bin/pip install --quiet -e "api[dev]"
 

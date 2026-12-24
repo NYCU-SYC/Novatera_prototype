@@ -155,7 +155,7 @@ function View({ onSignedOut }: { onSignedOut: () => void }) {
           <div className="mt-3 grid grid-cols-7 gap-1.5">
             {week.days.map((x, i) => (
               <button key={x.date} type="button" disabled={x.future} onClick={() => setPicked(x.date === picked ? null : x.date)} aria-pressed={x.date === picked} aria-label={`週${WEEKDAYS[i]}${x.stamped ? '，有做' : x.future ? '' : '，沒有做'}`}
-                className={clsx('grid aspect-square place-items-center rounded-full border-2 text-base font-[650]', x.stamped ? 'border-leaf-600 bg-leaf-600 text-white' : 'border-ink-200 text-ink-400', x.date === picked && 'outline outline-[3px] outline-offset-2 outline-leaf-500', x.future && 'opacity-45')}>
+                className={clsx('grid aspect-square place-items-center rounded-full border-2 text-base font-[650]', x.stamped ? 'border-leaf-600 bg-leaf-600 text-white' : 'border-ink-300 text-ink-600', x.date === picked && 'outline outline-[3px] outline-offset-2 outline-leaf-500', x.future && 'opacity-45')}>
                 {x.stamped ? <Check className="size-5" aria-hidden /> : WEEKDAYS[i]}
               </button>
             ))}

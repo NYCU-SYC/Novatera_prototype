@@ -29,6 +29,32 @@ const measure = () => {
     return true
   }
   const label = (el) => (el.getAttribute('aria-label') || el.innerText || el.getAttribute('name') || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 24)
+  // Contrast, measured directly: the text's colour against the nearest painted background behind it.
+  // Any CSS colour format is read by painting one pixel. Text over a picture, a gradient or the camera
+  // view is not judged here (there is no single background colour to compare with).
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 1
+  const cx = cv.getContext('2d', { willReadFrequently: true })
+  const rgba = (css) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = css; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255] }
+  const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1)
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05) }
+  const backdrop = (el) => {
+    const layers = []
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e)
+      if (cs.backgroundImage !== 'none' || e.tagName === 'VIDEO' || e.tagName === 'CANVAS') return null
+      const c = rgba(cs.backgroundColor)
+      if (c[3] > 0) layers.push(c)
+      if (c[3] === 1) break
+    }
+    let bg = [255, 255, 255, 1]
+    for (const c of layers.reverse()) bg = over(c, bg)
+    return bg
+  }
+  const lowContrast = []
+  let judged = 0
+  let unjudged = 0
   const texts = []
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -41,7 +67,20 @@ const measure = () => {
     if (r.width < 1) continue
     // Text inside a scaled drawing is as large as it is drawn, not as large as its style says.
     const drawn = el.ownerSVGElement ? Math.abs(el.getScreenCTM()?.a ?? 1) : 1
-    texts.push({ px: Math.round(parseFloat(getComputedStyle(el).fontSize) * drawn * 10) / 10, text: t.slice(0, 24), staff: el.closest('[data-audience="staff"]') !== null, outside: r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1 })
+    const cs = getComputedStyle(el)
+    const size = parseFloat(cs.fontSize) * drawn
+    if (!el.closest('[disabled], [aria-disabled="true"]')) {  // a disabled control is exempt from the contrast rule
+      const bg = el.ownerSVGElement ? backdrop(el.ownerSVGElement) : backdrop(el)
+      if (!bg) unjudged += 1
+      else {
+        judged += 1
+        const ink = over(rgba(el.ownerSVGElement ? cs.fill : cs.color), bg)
+        const need = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700) ? 3 : 4.5
+        const got = ratio(ink, bg)
+        if (got < need - 0.005) lowContrast.push(`${got.toFixed(2)}:1（需 ${need}）「${t.slice(0, 16)}」`)
+      }
+    }
+    texts.push({ px: Math.round(size * 10) / 10, text: t.slice(0, 24), staff: el.closest('[data-audience="staff"]') !== null, outside: r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.left < -1 || r.top < -1 })
   }
   texts.sort((a, b) => a.px - b.px)
   const controls = [...document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=radio], [role=switch], summary')]
@@ -53,6 +92,13 @@ const measure = () => {
       return { w: Math.round(r.width), h: Math.round(r.height), what: label(box) }
     })
   controls.sort((a, b) => Math.min(a.w, a.h) - Math.min(b.w, b.h))
+  // A control with both words on it and an aria-label: the label a listener hears should contain the words a
+  // sighted person reads, or speech control ("press Save") cannot find it.
+  const norm = (x) => x.replace(/\s+/g, '').toLowerCase()
+  const nameMismatch = [...document.querySelectorAll('[aria-label]')]
+    .filter((el) => shown(el) && el.matches('button, a[href], [role=button], [role=switch], [role=tab], [role=radio]'))
+    .filter((el) => { const seen = norm([...el.childNodes].map((n) => (n.nodeType === 3 ? n.textContent : n.getAttribute?.('aria-hidden') === 'true' ? '' : n.innerText ?? '')).join('')); return seen && !norm(el.getAttribute('aria-label')).includes(seen) })
+    .map((el) => `「${el.innerText.trim().slice(0, 12)}」≠「${el.getAttribute('aria-label').slice(0, 16)}」`)
   const cut = [...document.querySelectorAll('body *')]
     .filter((el) => shown(el) && el.childElementCount === 0 && el.textContent.trim() && el.scrollWidth > el.clientWidth + 1 && ['hidden', 'clip'].includes(getComputedStyle(el).overflowX))
     .map(label)
@@ -63,6 +109,10 @@ const measure = () => {
     smallestControl: controls[0] ?? null,
     controls,
     cut,
+    lowContrast: [...new Set(lowContrast)],
+    contrastJudged: judged,
+    contrastUnjudged: unjudged,
+    nameMismatch: [...new Set(nameMismatch)],
     scrolls: document.documentElement.scrollHeight > innerHeight + 1 || document.documentElement.scrollWidth > innerWidth + 1,
   }
 }
@@ -88,9 +138,9 @@ async function check(page, surface, name, { pump = false, minText, minControl, f
   const elderTexts = m.texts.filter((t) => !t[3])
   const smallControls = m.controls.filter((c) => Math.min(c.w, c.h) < minControl).map((c) => `${c.w}×${c.h}「${c.what}」`)
   const outside = fixedScreen ? m.texts.filter((t) => t[2]).map((t) => `「${t[1]}」`) : []
-  const row = { surface, name, violations, unsure, smallestText: elderTexts.length ? { px: elderTexts[0][0], text: elderTexts[0][1] } : null, smallText: [...new Set(smallText)], smallestControl: m.smallestControl, smallControls: [...new Set(smallControls)], cut: m.cut, outside, scrolls: fixedScreen ? m.scrolls : undefined }
+  const row = { surface, name, violations, unsure, smallestText: elderTexts.length ? { px: elderTexts[0][0], text: elderTexts[0][1] } : null, smallText: [...new Set(smallText)], smallestControl: m.smallestControl, smallControls: [...new Set(smallControls)], cut: m.cut, lowContrast: m.lowContrast, contrastJudged: m.contrastJudged, contrastUnjudged: m.contrastUnjudged, nameMismatch: m.nameMismatch, outside, scrolls: fixedScreen ? m.scrolls : undefined }
   results.push(row)
-  const marks = [violations.length && `axe ${violations.map((v) => `${v.id}(${v.count})`).join(', ')}`, row.smallText.length && `small text ${row.smallText.slice(0, 3).join(' ')}`, row.smallControls.length && `small control ${row.smallControls.slice(0, 3).join(' ')}`, row.cut.length && `cut off ${row.cut.slice(0, 3).join(' ')}`, outside.length && `outside the screen ${outside.slice(0, 3).join(' ')}`, row.scrolls && 'page scrolls'].filter(Boolean)
+  const marks = [violations.length && `axe ${violations.map((v) => `${v.id}(${v.count})`).join(', ')}`, row.smallText.length && `small text ${row.smallText.slice(0, 3).join(' ')}`, row.smallControls.length && `small control ${row.smallControls.slice(0, 3).join(' ')}`, row.cut.length && `cut off ${row.cut.slice(0, 3).join(' ')}`, row.lowContrast.length && `low contrast ${row.lowContrast.slice(0, 4).join(' ')}`, row.nameMismatch.length && `label not in name ${row.nameMismatch.slice(0, 3).join(' ')}`, outside.length && `outside the screen ${outside.slice(0, 3).join(' ')}`, row.scrolls && 'page scrolls'].filter(Boolean)
   console.log(marks.length ? '  ✗' : '  ✓', `${surface} / ${name}`, marks.join(' | '), `· smallest text ${row.smallestText?.px}px, smallest control ${m.smallestControl ? `${m.smallestControl.w}×${m.smallestControl.h}` : '—'}`)
 }
 
@@ -308,9 +358,10 @@ if (!process.env.STATION_ONLY) {
 
 writeFileSync(outFile, JSON.stringify(results, null, 1))
 const reached = results.filter((r) => !r.notReached)
-const clean = reached.filter((r) => !r.violations.length && !r.smallText.length && !r.smallControls.length && !r.cut.length && !r.outside.length && !r.scrolls)
+const clean = reached.filter((r) => !r.violations.length && !r.smallText.length && !r.smallControls.length && !r.cut.length && !r.lowContrast.length && !r.nameMismatch.length && !r.outside.length && !r.scrolls)
 console.log(`\n${reached.length} pages and states checked; ${clean.length} with nothing found; ${results.length - reached.length} states not reached`)
 const byRule = {}
 for (const r of reached) for (const v of r.violations) byRule[v.id] = (byRule[v.id] ?? 0) + v.count
 console.log('axe findings by rule:', JSON.stringify(byRule))
+console.log(`contrast measured directly on ${reached.reduce((n, r) => n + r.contrastJudged, 0)} pieces of text; ${reached.reduce((n, r) => n + r.contrastUnjudged, 0)} over a picture, gradient or camera view were not judged`)
 await browser.close()

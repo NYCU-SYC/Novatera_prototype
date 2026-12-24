@@ -84,7 +84,7 @@ export function Field({ label, hint, error, children, className }: { label: stri
   )
 }
 
-const CONTROL = 'rounded-md border border-ink-200 bg-white px-3 text-base text-ink-900 placeholder:text-ink-400 hover:border-ink-400 disabled:bg-fog-100 disabled:text-fog-600'
+const CONTROL = 'rounded-md border border-ink-200 bg-white px-3 text-base text-ink-900 placeholder:text-ink-500 hover:border-ink-400 disabled:bg-fog-100 disabled:text-fog-600'
 /** Controls fill their container unless the caller gives them a width of their own. */
 const fill = (className?: string) => (/(^|\s)!?w-/.test(className ?? '') ? '' : 'w-full')
 
@@ -119,7 +119,7 @@ export function Switch({ checked, onChange, label, disabled, describedBy }: { ch
         checked ? 'justify-start border-leaf-700 bg-leaf-700 text-white' : 'justify-end border-ink-300 bg-ink-100 text-ink-600',
       )}
     >
-      <span className={clsx('px-1.5', checked ? 'order-1' : 'order-2')}>{checked ? '開' : '關'}</span>
+      <span aria-hidden className={clsx('px-1.5', checked ? 'order-1' : 'order-2')}>{checked ? '開' : '關'}</span>
       <span className={clsx('size-8 rounded-full bg-white shadow-raise', checked ? 'order-2 ml-auto' : 'order-1 mr-auto')} aria-hidden />
     </button>
   )

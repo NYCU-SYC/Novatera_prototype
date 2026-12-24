@@ -432,7 +432,7 @@ function Training({ view, state, runtime }: PageProps) {
           <div className="st-countbox" style={{ alignItems: 'center' }}><Lights on={ex.lights} /></div>
         ) : (
           <div className="st-countbox" data-bump={ex.justCounted}>
-            <span className="st-count" aria-label={`第 ${ex.count} 下`}>{ex.count}</span>
+            <span className="st-count"><span aria-hidden>{ex.count}</span><span className="sr-only">第 {ex.count} 下</span></span>
             <span className="st-of">{view.followAlong ? '跟著做' : `/ ${ex.goal} 下`}</span>
           </div>
         )}

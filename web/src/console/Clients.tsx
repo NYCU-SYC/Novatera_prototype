@@ -103,7 +103,7 @@ function Line({ label, children, locked }: { label: string; children: ReactNode;
     <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-4 border-b border-ink-100 py-3">
       <p className="flex items-center gap-1.5 text-sm font-[650] text-ink-600">
         {label}
-        {locked ? <Lock className="size-3.5 text-ink-400" aria-label="僅治療師" /> : null}
+        {locked ? <Lock className="size-3.5 text-ink-500" aria-label="僅治療師" /> : null}
       </p>
       <div className="min-w-0">{children}</div>
     </div>
@@ -309,7 +309,7 @@ function Notes({ id }: { id: string }) {
   return (
     <section className="mt-6" aria-labelledby="notes-title">
       <h3 id="notes-title" className="flex items-center gap-1.5 text-sm font-[650] text-ink-600">
-        治療師註記 <Lock className="size-3.5 text-ink-400" aria-label="僅治療師" />
+        治療師註記 <Lock className="size-3.5 text-ink-500" aria-label="僅治療師" />
       </h3>
       <div className="mt-2 flex gap-2">
         <TextInput aria-label="新增註記" placeholder="例如：右肩痛，目標改為肩高以下" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} />

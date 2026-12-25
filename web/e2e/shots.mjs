@@ -1,10 +1,13 @@
 // Captures the station screens from the replay route, moving time forward under control.
 import { chromium } from '@playwright/test'
 
+// The browser the tests drive. On a Mac that is the installed Chrome; set CHROME_PATH to use another.
+const CHROME = process.env.CHROME_PATH ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome')
+
 const out = process.argv[2] ?? '/home/claude/shots'
 const query = process.argv[3] ?? ''
 const only = process.argv[4] ? process.argv[4].split(',') : null
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
 const errors = []
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })

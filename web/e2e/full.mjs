@@ -8,9 +8,12 @@
 // Pairing and activation codes are issued fresh through the API, so the run can be repeated.
 import { chromium } from '@playwright/test'
 
+// The browser the tests drive. On a Mac that is the installed Chrome; set CHROME_PATH to use another.
+const CHROME = process.env.CHROME_PATH ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome')
+
 const [out = '/home/claude/shots/full', password] = process.argv.slice(2)
 const base = 'http://127.0.0.1:5173'
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const errors = []
 const failed = []
 function watch(page, name) {

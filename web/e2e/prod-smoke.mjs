@@ -7,8 +7,11 @@
 //   node e2e/prod-smoke.mjs http://127.0.0.1:8010 <password of the demonstration accounts>
 import { chromium } from '@playwright/test'
 
+// The browser the tests drive. On a Mac that is the installed Chrome; set CHROME_PATH to use another.
+const CHROME = process.env.CHROME_PATH ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome')
+
 const [base = 'http://127.0.0.1:8010', password] = process.argv.slice(2)
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const blocked = []
 const errors = []
 const check = (ok, what) => { if (!ok) throw new Error(`FAILED: ${what}`); console.log('  ✓', what) }

@@ -46,6 +46,8 @@ scripts/ 設定、啟動與下載模型
 
 ## 文件
 
+- [AGENTS.md](AGENTS.md)：給接手開發的 AI 助理（Codex 等）的說明：固定要求、已定的設計、指令、現況、下一步、容易踩到的地方
+
 - [docs/HOME.md](docs/HOME.md)：居家版（B2C）：流程、混合架構、一分鐘體驗、迭代紀錄、評分、未驗證清單
 - [docs/QUALITY.md](docs/QUALITY.md)：品質自評、已完成／未完成／尚未驗證清單
 - [docs/TRACEABILITY.md](docs/TRACEABILITY.md)：28 頁需求與實作對照、六條流程的測試結果

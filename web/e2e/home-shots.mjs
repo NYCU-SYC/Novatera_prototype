@@ -2,9 +2,12 @@
 //   node e2e/home-shots.mjs <outDir>
 import { chromium } from '@playwright/test'
 
+// The browser the tests drive. On a Mac that is the installed Chrome; set CHROME_PATH to use another.
+const CHROME = process.env.CHROME_PATH ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome')
+
 const out = process.argv[2] ?? '/home/claude/shots/home'
 const base = 'http://127.0.0.1:5173'
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const errors = []
 const SIZES = { desk: { width: 1440, height: 900 }, tablet: { width: 1024, height: 768 }, phone: { width: 390, height: 844 } }
 const only = process.env.ONLY ? process.env.ONLY.split(',') : Object.keys(SIZES)

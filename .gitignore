@@ -18,3 +18,4 @@ web/public/models/*.part
 .logs/
 .pgdata/
 backups/
+.novatera-transfer.tar.gz

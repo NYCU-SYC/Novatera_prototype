@@ -12,10 +12,13 @@ import { createRequire } from 'node:module'
 import { writeFileSync } from 'node:fs'
 import { chromium } from '@playwright/test'
 
+// The browser the tests drive. On a Mac that is the installed Chrome; set CHROME_PATH to use another.
+const CHROME = process.env.CHROME_PATH ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/google-chrome')
+
 const [outFile = '/home/claude/shots/a11y.json', password] = process.argv.slice(2)
 const base = 'http://127.0.0.1:5173'
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox'] })
 const results = []
 
 /** What a ruler would say about the page as it is drawn now. */

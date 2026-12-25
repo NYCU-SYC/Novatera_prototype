@@ -192,6 +192,40 @@ def test_the_closing_sentence_carries_no_numbers_and_prescribes_nothing(api, mod
     assert api.post(url, json={"facts": facts}).json()["reason"] == "noReply"
 
 
+def test_a_refused_closing_sentence_gets_one_second_try_and_no_more(api, model, monkeypatch):
+    facts = {"reps": 26, "onTarget": 22, "steady": 24, "exercises": [{"name": "雙手側舉", "reps": 26, "onTarget": 22}]}
+    url = f"{V}/home/summary"
+    answers = ['{"text": "每一下都很穩，真好。"}', '{"text": "雙手側舉做得很順，慢慢來就好。"}']
+    asked: list[list[dict]] = []
+
+    def ask(base, name, messages, max_tokens, timeout):
+        asked.append(messages)
+        return answers[min(len(asked), len(answers)) - 1], 5
+
+    monkeypatch.setattr(home_router, "_ask", ask)
+    out = api.post(url, json={"facts": facts}).json()
+    # The first sentence claimed every repetition was steady when two were not: never shown. The second is.
+    assert out["text"] == "雙手側舉做得很順，慢慢來就好。" and out["attempts"] == 2 and out["ms"] == 10
+    # The model was told what was wrong with its own sentence, and nothing about the person beyond the same record.
+    assert len(asked) == 2 and asked[1][2] == {"role": "assistant", "content": answers[0]}
+    assert "每一下都很穩，真好。" in asked[1][3]["content"] and "說每一下都很穩，和紀錄不符" in asked[1][3]["content"]
+    assert asked[1][:2] == asked[0]
+    # A second sentence that fails as well ends it: two tries, nothing shown, and the reason is reported.
+    asked.clear()
+    answers[1] = '{"text": "每一下都很穩，照這樣就好。"}'
+    out = api.post(url, json={"facts": facts}).json()
+    assert out["text"] is None and out["reason"] == "failedCheck" and out["problems"] == ["說每一下都很穩，和紀錄不符"] and len(asked) == 2
+    # An answer that is not JSON is asked for once more in the right shape.
+    asked.clear()
+    answers[:] = ["好的，這是一句話", '{"text": "今天辛苦了，慢慢來就好。"}']
+    out = api.post(url, json={"facts": facts}).json()
+    assert out["text"] == "今天辛苦了，慢慢來就好。" and "JSON" in asked[1][3]["content"]
+    # A sentence that passes first time is not asked for twice.
+    asked.clear()
+    answers[:] = ['{"text": "今天辛苦了，慢慢來就好。"}']
+    assert api.post(url, json={"facts": facts}).json()["attempts"] == 1 and len(asked) == 1
+
+
 def test_how_the_session_went_is_put_in_words_not_numbers():
     f = home_router.SummaryFacts
     words = home_router._picture_in_words

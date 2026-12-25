@@ -303,22 +303,8 @@ def _picture_in_words(f: SummaryFacts) -> str:
     return "今天的紀錄：\n" + (f"做的動作：{'、'.join(names)}\n" if names else "") + f"動作幅度：{reach}\n姿勢：{hold}"
 
 
-@router.post("/summary")
-def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
-    """One closing sentence of encouragement from the local model, written from how the session went. Checked; null when it does not pass.
-
-    The counts themselves are never the model's to state: the device shows them, and this sentence is not allowed a number.
-    """
-    found = _model()
-    if not found:
-        return {"text": None, "reason": "noModel"}
-    base, model = found
-    f = body.facts
-    if f.reps <= 0 or len(json.dumps(f.exercises)) > 4000:
-        raise HTTPException(422, "沒有可以寫的紀錄")
-    text, ms = _ask(base, model, [{"role": "system", "content": SUMMARY_SYSTEM}, {"role": "user", "content": _picture_in_words(f)}], 80, 8.0)
-    if text is None:
-        return {"text": None, "reason": "noReply", "ms": ms, "model": model}
+def _closing_line(text: str) -> str | None:
+    """The sentence out of the model's JSON answer, tidied. None when the answer is not what was asked for."""
     m = _JSON.search(text)
     try:
         parsed = json.loads(m.group(0)) if m else None
@@ -326,11 +312,16 @@ def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
         parsed = None
     line = parsed.get("text") if isinstance(parsed, dict) else None
     if not isinstance(line, str):
-        return {"text": None, "reason": "notJson", "ms": ms, "model": model}
+        return None
     line = re.sub(r"\s+", "", line.strip().strip("「」\"'"))
     line = line.replace("你", "您")
     if line and line[-1] not in "。！？":
         line += "。"
+    return line
+
+
+def _closing_problems(line: str, f: SummaryFacts) -> list[str]:
+    """What is wrong with a closing sentence, given the record it is about. Empty means it may be shown."""
     problems = grounded(line, set(), banned=SUMMARY_BANNED, patterns=ELDER_PATTERNS, max_sentences=1, max_sentence_chars=30)
     # `grounded` refuses "一下" as a count; here it is everyday speech ("慢慢來一下"). What must not appear is a real count.
     problems = [p for p in problems if not p.startswith("數量請用阿拉伯數字")]
@@ -352,6 +343,46 @@ def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
         problems.append("說姿勢很穩，和紀錄不符")
     if f.on_target / max(1, f.reps) < 0.4 and re.search(r"到位|標準|完美", line):
         problems.append("說動作到位，和紀錄不符")
+    return problems
+
+
+@router.post("/summary")
+def home_summary(body: SummaryIn, peer: str = Depends(local_peer)) -> dict:
+    """One closing sentence of encouragement from the local model, written from how the session went. Checked; null when it does not pass.
+
+    The counts themselves are never the model's to state: the device shows them, and this sentence is not allowed a number.
+    A sentence that fails the check is never shown. The model is told once what was wrong and asked for another;
+    if that one fails too, nothing of the model's is shown and the device keeps its own fixed wording.
+    """
+    found = _model()
+    if not found:
+        return {"text": None, "reason": "noModel"}
+    base, model = found
+    f = body.facts
+    if f.reps <= 0 or len(json.dumps(f.exercises)) > 4000:
+        raise HTTPException(422, "沒有可以寫的紀錄")
+    record = _picture_in_words(f)
+    messages = [{"role": "system", "content": SUMMARY_SYSTEM}, {"role": "user", "content": record}]
+    total_ms = 0
+    reason, problems = "noReply", []
+    for attempt in (1, 2):
+        text, ms = _ask(base, model, messages, 80, 8.0)
+        total_ms += ms
+        if text is None:
+            reason, problems = "noReply", []
+            break
+        line = _closing_line(text)
+        if line is None:
+            reason, problems = "notJson", []
+            again = "上一個回答不是要求的 JSON 格式。請只輸出一個 JSON 物件：{\"text\": \"一句話\"}"
+        else:
+            problems = _closing_problems(line, f)
+            if not problems:
+                return {"text": line, "reason": None, "ms": total_ms, "model": model, "attempts": attempt}
+            reason = "failedCheck"
+            again = f"上一句「{line}」不能用，原因：{'；'.join(problems)}。請依照同一份紀錄和同樣的規則，換一句不一樣的話。"
+        messages = [*messages, {"role": "assistant", "content": text}, {"role": "user", "content": again}]
+    out = {"text": None, "reason": reason, "ms": total_ms, "model": model}
     if problems:
-        return {"text": None, "reason": "failedCheck", "problems": problems, "ms": ms, "model": model}
-    return {"text": line, "reason": None, "ms": ms, "model": model}
+        out["problems"] = problems
+    return out
